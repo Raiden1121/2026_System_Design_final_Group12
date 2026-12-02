@@ -30,6 +30,7 @@ function App() {
 
   // Handle page navigation with reset capability
   const handlePageChange = (page) => {
+    if (page === "chat") fetchChats();
     if (page === "chat" && currentPage === "chat") {
       // If already on chat page, trigger reset to go back to chat list
       setChatResetKey((prev) => prev + 1);
@@ -39,6 +40,7 @@ function App() {
   };
 
   const handleNavigateToChat = (chatId, productId = null) => {
+    fetchChats();
     setInitialChatId(chatId);
     setInitialProductId(productId);
     setCurrentPage("chat");

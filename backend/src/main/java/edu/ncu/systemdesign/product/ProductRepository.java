@@ -6,10 +6,12 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.LockModeType;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.Instant;
 
 public interface ProductRepository extends JpaRepository<Product, Integer> {
     @EntityGraph(attributePaths = "seller")
@@ -29,4 +31,19 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
     @Modifying
     @Query("update Product p set p.deleted = true where p.seller.id = :sellerId and p.status = 'sold' and p.deleted = false")
     int softDeleteSoldBySellerId(@Param("sellerId") Integer sellerId);
+
+    @Query("select p.id, p.images from Product p where p.deleted = true and p.updatedAt < :before "
+            + "and p.images <> '[]'")
+    List<Object[]> findOldDeletedImageCandidates(@Param("before") Instant before);
+
+    @Modifying
+    @Query("update Product p set p.images = '[]' where p.id = :id and p.deleted = true "
+            + "and p.updatedAt < :before and p.images = :images")
+    int clearOldDeletedImages(@Param("id") Integer id, @Param("before") Instant before,
+            @Param("images") String images);
+
+    @Modifying
+    @Transactional
+    @Query("update Product p set p.carbonSaved = :carbon where p.id = :id and p.carbonSaved = 0")
+    int updateCarbonSavedIfUnset(@Param("id") Integer id, @Param("carbon") double carbon);
 }

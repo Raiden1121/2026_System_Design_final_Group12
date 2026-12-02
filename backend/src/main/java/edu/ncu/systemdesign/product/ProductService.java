@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.ncu.systemdesign.auth.User;
 import edu.ncu.systemdesign.auth.UserRepository;
+import edu.ncu.systemdesign.carbon.CarbonEstimationScheduler;
 import edu.ncu.systemdesign.common.AppException;
 import edu.ncu.systemdesign.common.UploadStorage;
 import edu.ncu.systemdesign.favorite.FavoriteRepository;
@@ -31,15 +32,18 @@ public class ProductService {
     private final UserRepository users;
     private final UploadStorage uploads;
     private final ObjectMapper json;
+    private final CarbonEstimationScheduler carbon;
 
     public ProductService(ProductRepository products, FavoriteRepository favorites,
-            TransactionRepository transactions, UserRepository users, UploadStorage uploads, ObjectMapper json) {
+            TransactionRepository transactions, UserRepository users, UploadStorage uploads, ObjectMapper json,
+            CarbonEstimationScheduler carbon) {
         this.products = products;
         this.favorites = favorites;
         this.transactions = transactions;
         this.users = users;
         this.uploads = uploads;
         this.json = json;
+        this.carbon = carbon;
     }
 
     @Transactional(readOnly = true)
@@ -83,7 +87,9 @@ public class ProductService {
         product.setDeliveryMethod(valueOr(fields.get("deliveryMethod"), "面交"));
         product.setNegotiable(Boolean.parseBoolean(fields.get("negotiable")));
         product.setImages(writeImages(saveImages(images)));
-        return view(products.saveAndFlush(product));
+        Product saved = products.saveAndFlush(product);
+        carbon.scheduleAfterCommit(saved.getId(), title, description, category);
+        return view(saved);
     }
 
     @Transactional

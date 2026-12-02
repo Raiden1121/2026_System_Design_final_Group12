@@ -62,6 +62,8 @@ Task 4 Java 實作會驗證 `imageOrder`、既有圖片歸屬與最多 5 張，�
 | PUT | `/api/chat/:chatId/read` | B | 無 | `{success:true}` | `App` 聊天已讀 | 403 非參與者 |
 | DELETE | `/api/chat/:chatId` | B | 無 | `{success:true,message}` | `ChatPage` 刪除聊天 | 403 非參與者 |
 
+Task 6 Java 實作沿用 PostgreSQL 儲存聊天室、訊息與通知。讀取訊息也驗證參與者；不存在的聊天室回 404，非參與者回 403。傳送訊息支援單獨文字、圖片或商品分享，聊天圖片由 `/uploads/**` 提供。刪除對話依原站語意刪除雙方共用聊天室及其訊息，並在資料庫提交後移除聊天圖片。React 使用上述 HTTP 路由；送出訊息及進入對話頁時重新讀取列表，接收方停留在同一畫面時需再次進入對話或重新載入，沒有 Socket.IO 即時推送。清理排程在 `Asia/Taipei` 每日 03:00 執行：刪除嚴格早於 7 天的訊息及其圖片、已讀通知；刪除嚴格早於 30 天的取消交易；對嚴格早於 30 天的軟刪商品清除圖片檔與 `images` 欄位，保留商品資料列。
+
 ## Notifications（5）
 
 | Method | Path | 認證 | 輸入 | 成功回應 | 頁面呼叫點 | 主要錯誤 |

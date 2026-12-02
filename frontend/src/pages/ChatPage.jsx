@@ -66,7 +66,6 @@ const ChatPage = ({ chats, onChatRead, resetKey, onRefreshChats, initialChatId, 
                 // Chat not found in list but chats are loaded - fetch it directly 
                 const fetchChatById = async () => {
                     try {
-                        const token = localStorage.getItem('token');
                         // Try finding in refreshed list
                         if (onRefreshChats) {
                             await onRefreshChats();
@@ -240,7 +239,7 @@ const ChatPage = ({ chats, onChatRead, resetKey, onRefreshChats, initialChatId, 
     };
 
     const handleSendMessage = async () => {
-        if ((!inputText.trim() && !selectedImage) || !activeChat) return;
+        if ((!inputText.trim() && !selectedImage && !pendingProductId) || !activeChat) return;
 
         try {
             const token = localStorage.getItem('token');
@@ -281,6 +280,7 @@ const ChatPage = ({ chats, onChatRead, resetKey, onRefreshChats, initialChatId, 
                 if (pendingProductId) {
                     setPendingProductId(null);
                 }
+                if (onRefreshChats) await onRefreshChats();
             } else {
                 showToast('error', '傳送失敗');
             }
@@ -526,11 +526,11 @@ const ChatPage = ({ chats, onChatRead, resetKey, onRefreshChats, initialChatId, 
                             </div>
                             <button
                                 onClick={handleSendMessage}
-                                className={`p-2.5 rounded-full transition shadow-sm flex-shrink-0 ${(inputText.trim() || selectedImage)
+                                className={`p-2.5 rounded-full transition shadow-sm flex-shrink-0 ${(inputText.trim() || selectedImage || pendingProductId)
                                     ? 'bg-pine-800 text-white hover:bg-pine-700 shadow-md transform hover:-translate-y-0.5'
                                     : 'bg-pine-100 text-pine-300 cursor-not-allowed'
                                     }`}
-                                disabled={!inputText.trim() && !selectedImage}
+                                disabled={!inputText.trim() && !selectedImage && !pendingProductId}
                             >
                                 <Send size={20} />
                             </button>

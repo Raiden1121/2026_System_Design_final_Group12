@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.Instant;
 
 public interface NotificationRepository extends JpaRepository<Notification, Integer> {
     List<Notification> findByUserIdOrderByCreatedAtDesc(Integer userId);
@@ -18,4 +19,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Inte
     int markAllRead(@Param("userId") Integer userId);
 
     long deleteByUserIdAndReadTrue(Integer userId);
+
+    @Modifying
+    @Query("delete from Notification n where n.read = true and n.createdAt < :before")
+    int deleteReadCreatedBefore(@Param("before") Instant before);
 }
