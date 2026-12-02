@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Star, Package, Plus, X, User, Mail, IdCard, ArrowRight, AlertTriangle, Heart, Camera, CheckCircle, AlertCircle, ChevronDown, ChevronUp, MapPin } from 'lucide-react';
 import { categories, meetingPointCategories } from '../data/mock';
 import { useTranslation } from 'react-i18next';
@@ -165,7 +165,7 @@ const ProfilePage = ({ user, onLogout, setCurrentPage, onNavigateToProduct, onUs
         fetchMyProducts();
         fetchFavorites();
         fetchUserRating();
-    }, []);
+    }, [user?.id]);
 
     const getProductImage = (product) => {
         let images = product.images;
@@ -442,7 +442,7 @@ const ProfilePage = ({ user, onLogout, setCurrentPage, onNavigateToProduct, onUs
     const [avatarPreview, setAvatarPreview] = useState(null);
     const [avatarFile, setAvatarFile] = useState(null);
 
-    const handleEditProfile = () => {
+    const handleEditProfile = useCallback(() => {
         if (!user) return;
         setProfileFormData({
             name: user.name || '',
@@ -455,7 +455,7 @@ const ProfilePage = ({ user, onLogout, setCurrentPage, onNavigateToProduct, onUs
         setAvatarPreview(null);
         setAvatarFile(null);
         setIsEditingProfile(true);
-    };
+    }, [user]);
 
     const handleFileSelect = async (e) => {
         if (e.target.files && e.target.files.length > 0) {
@@ -559,7 +559,7 @@ const ProfilePage = ({ user, onLogout, setCurrentPage, onNavigateToProduct, onUs
                 handleEditProfile();
             }
         }
-    }, [user]);
+    }, [user, handleEditProfile]);
 
     const handleSaveProfile = async () => {
         // Validation handled by button state, but double check here

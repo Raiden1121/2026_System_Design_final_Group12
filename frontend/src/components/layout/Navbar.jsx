@@ -3,7 +3,7 @@ import { Home, MessageCircle, Plus, Bell, User, Globe } from 'lucide-react';
 import pineLogo from '../../assets/pineLogo.webp';
 import { useTranslation } from 'react-i18next';
 
-const Navbar = ({ currentPage, setCurrentPage, unreadCount, chatUnreadCount, isLoggedIn, onLogin }) => {
+const Navbar = ({ currentPage, setCurrentPage, unreadCount, chatUnreadCount, isLoggedIn }) => {
     const { t, i18n } = useTranslation();
 
     const toggleLanguage = () => {

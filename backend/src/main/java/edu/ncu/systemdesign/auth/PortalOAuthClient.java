@@ -12,6 +12,8 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
 
 @Component
 public class PortalOAuthClient {
@@ -24,19 +26,22 @@ public class PortalOAuthClient {
     private final String tokenUrl;
     private final String userInfoUrl;
     private final RestClient http;
+    private final ObjectMapper json;
 
     public PortalOAuthClient(@Value("${app.portal.client-id:}") String clientId,
             @Value("${app.portal.client-secret:}") String clientSecret,
             @Value("${app.portal.redirect-uri:}") String redirectUri,
             @Value("${app.portal.authorization-url}") String authorizationUrl,
             @Value("${app.portal.token-url}") String tokenUrl,
-            @Value("${app.portal.user-info-url}") String userInfoUrl) {
+            @Value("${app.portal.user-info-url}") String userInfoUrl,
+            ObjectMapper json) {
         this.clientId = clientId;
         this.clientSecret = clientSecret;
         this.redirectUri = redirectUri;
         this.authorizationUrl = authorizationUrl;
         this.tokenUrl = tokenUrl;
         this.userInfoUrl = userInfoUrl;
+        this.json = json;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5000);
         factory.setReadTimeout(5000);
@@ -66,17 +71,31 @@ public class PortalOAuthClient {
         form.add("grant_type", "authorization_code");
         form.add("code", code);
         form.add("redirect_uri", redirectUri);
-        JsonNode token = http.post().uri(tokenUrl).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+        String tokenBody = http.post().uri(tokenUrl).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .accept(MediaType.APPLICATION_JSON)
                 .headers(headers -> headers.setBasicAuth(clientId, clientSecret))
-                .body(form).retrieve().body(JsonNode.class);
-        if (token == null || token.path("access_token").asText().isBlank()) {
+                .body(form).retrieve().body(String.class);
+        JsonNode token = parseJson(tokenBody);
+        if (token.path("access_token").asText().isBlank()) {
             throw new IllegalStateException("Portal token response missing access_token");
         }
-        JsonNode profile = http.get().uri(userInfoUrl)
+        String profileBody = http.get().uri(userInfoUrl)
+                .accept(MediaType.APPLICATION_JSON)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.path("access_token").asText())
-                .retrieve().body(JsonNode.class);
-        if (profile == null) throw new IllegalStateException("Portal profile response missing");
+                .retrieve().body(String.class);
+        JsonNode profile = parseJson(profileBody);
         return new Profile(profile.path("chineseName").asText(null),
                 profile.path("studentId").asText(null), profile.path("email").asText(null));
+    }
+
+    private JsonNode parseJson(String body) {
+        if (body == null || body.isBlank()) {
+            throw new IllegalStateException("Portal response is empty");
+        }
+        try {
+            return json.readTree(body);
+        } catch (JsonProcessingException error) {
+            throw new IllegalStateException("Portal response is not valid JSON");
+        }
     }
 }

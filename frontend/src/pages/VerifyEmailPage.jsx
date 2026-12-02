@@ -29,7 +29,7 @@ const VerifyEmailPage = ({ verificationToken, onVerified, onBackToLogin }) => {
                     setStatus('error');
                     setMessage(data.message || '驗證失敗或連結已過期，請重新註冊或聯絡客服。');
                 }
-            } catch (err) {
+            } catch {
                 setStatus('error');
                 setMessage('系統發生錯誤，無法連線至伺服器。');
             }

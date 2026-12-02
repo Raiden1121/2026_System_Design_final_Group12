@@ -1,6 +1,8 @@
 # HTTP API 對照（Task 1）
 
-來源：`secondhand/backend/src/index.js`、`src/routes/*.js`、`src/controllers/*.js`、`prisma/schema.prisma`，以及 `secondhand/src` 的實際 `fetch` 呼叫。此表記錄原站目前的 43 個 `/api` HTTP 路由，供 Java Controller/DTO 與 React 對照；Task 3 已實作 Auth 十個路由，Task 4 已實作 Products 八個、Favorites 四個、Reports 一個路由，其餘依後續 Task 開發。`secondhand` 原檔未更動。
+來源：`secondhand/backend/src/index.js`、`src/routes/*.js`、`src/controllers/*.js`、`prisma/schema.prisma`，以及 `secondhand/src` 的實際 `fetch` 呼叫。此表記錄原站的 43 個 `/api` HTTP 路由，供 Java Controller/DTO 與 React 對照；Task 3–7 已完成對應的 Java 路由，Task 8 以解壓後的單一 JAR 執行整站回歸。`secondhand` 原檔未更動。
+
+交付 JAR 另提供 `GET /`、`GET /login`（Portal 回呼的 SPA 入口）、打包後的 `/assets/**`，以及使用 `APP_UPLOAD_DIR` 儲存的 `/uploads/**`。這些不是原站的 `/api` 路由。
 
 ## 共通約定與資料形狀
 

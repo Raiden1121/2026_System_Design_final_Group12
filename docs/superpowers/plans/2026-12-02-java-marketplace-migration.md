@@ -139,14 +139,15 @@ Task 7 本機驗證：後端 `./mvnw package` 58/58 測試通過，前端 `npm r
 
 ### Task 8：整站回歸、交付與作業展示
 
-**Files:** 更新 `SystemDesign/README.md`、`frontend/.env.example`、`backend/.env.example`、`docs/api-contract.md`；產出可重建的交付 ZIP，含原始碼與可直接啟動的 JAR。
+**Files:** 更新 `SystemDesign/Readme.md`、`frontend/.env.example`、`backend/.env.example`、`docs/api-contract.md`；產出可重建的交付 ZIP，含原始碼與可直接啟動的 JAR。
 
-- [ ] 執行 `./mvnw test`、`npm run lint`、`npm run build`，處理本次移植造成的失敗；原有問題獨立標示。
-- [ ] 將 `frontend/dist/` 收入 Spring Boot 靜態資源後建置 JAR，驗證同一個 Java 服務可提供網頁、API 與上傳圖片。
-- [ ] 用全新資料庫與上傳目錄，依 README 從零安裝啟動，不依賴原 `secondhand/` 路徑。
-- [ ] 逐頁實測登入、商品、收藏、檢舉、聊天、通知、交易、評價、碳統計，以及中英文切換、手機版與商品分享連結；保存失敗項與外部服務驗收邊界。
-- [ ] 再走一次核心「完成交易」畫面展示，核對組員製作的 UML，準備可在課堂執行的啟動指令及無私人資料的示範帳號。
-- [ ] ZIP 只收錄交付所需來源、設定範本、資料庫建表檔與必要執行資產；排除 `.env`、真實資料庫、上傳私人檔案、`node_modules`。
+- [x] 執行 `./mvnw test`、`npm run lint`、`npm run build`，處理本次移植造成的失敗；原有問題獨立標示。
+- [x] 將 `frontend/dist/` 收入 Spring Boot 靜態資源後建置 JAR，驗證同一個 Java 服務可提供網頁、API 與上傳圖片。
+- [x] 用全新資料庫與上傳目錄，依 README 從零安裝啟動，不依賴原 `secondhand/` 路徑。
+- [x] 逐頁實測登入、商品、收藏、檢舉、聊天、通知、交易、評價、碳統計，以及中英文切換、手機版與商品分享連結；保存失敗項與外部服務驗收邊界。
+- [x] 再走一次核心「完成交易」畫面展示，準備可在課堂執行的啟動指令及無私人資料的示範帳號。
+- [ ] 核對組員製作的交易 UML；組員尚未提供檔案。
+- [x] ZIP 只收錄交付所需來源、設定範本、資料庫建表檔與必要執行資產；排除 `.env`、真實資料庫、上傳私人檔案、`node_modules`。
 
 ## 執行順序與停止條件
 

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { X, Check, ZoomIn, ZoomOut, Move } from 'lucide-react';
 
 const ImageCropper = ({ imageSrc, onCancel, onCropComplete, shape = 'circle', title = '調整頭像' }) => {
@@ -7,7 +7,6 @@ const ImageCropper = ({ imageSrc, onCancel, onCropComplete, shape = 'circle', ti
     const [pan, setPan] = useState({ x: 0, y: 0 });
     const [isDragging, setIsDragging] = useState(false);
     const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-    const containerRef = useRef(null);
     const imageRef = useRef(null);
 
     // Initial centering and zoom calculation

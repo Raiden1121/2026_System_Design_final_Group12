@@ -85,6 +85,8 @@ function App() {
   // Fetch data when authenticated
   useEffect(() => {
     if (isAuthenticated) {
+      // The fetch helper updates state only after its HTTP request resolves.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchNotifications();
       fetchChats();
     }
@@ -139,16 +141,16 @@ function App() {
               }
             } else {
               localStorage.removeItem("token");
-              // Check if URL has reset password hash or verify email hash, navigate appropriately even if logged out
+              // Keep public product links available when a saved token is invalid.
               const hash = window.location.hash.slice(1);
-              if (hash.startsWith("reset-password=") || hash.startsWith("verify-email=")) {
+              if (hash.startsWith("product-") || hash.startsWith("reset-password=") || hash.startsWith("verify-email=")) {
                 setCurrentPage(hash);
               }
             }
           } else {
             localStorage.removeItem("token");
             const hash = window.location.hash.slice(1);
-            if (hash.startsWith("reset-password=") || hash.startsWith("verify-email=")) {
+            if (hash.startsWith("product-") || hash.startsWith("reset-password=") || hash.startsWith("verify-email=")) {
               setCurrentPage(hash);
             }
           }
@@ -156,16 +158,15 @@ function App() {
           console.error("Auth check failed:", error);
           localStorage.removeItem("token");
           const hash = window.location.hash.slice(1);
-          if (hash.startsWith("reset-password=") || hash.startsWith("verify-email=")) {
+          if (hash.startsWith("product-") || hash.startsWith("reset-password=") || hash.startsWith("verify-email=")) {
             setCurrentPage(hash);
           }
         }
       } else {
-        // Not logged in, check if there's a product hash to redirect after login
+        // Product details are public; actions on the page can request login.
         const hash = window.location.hash.slice(1);
         if (hash.startsWith("product-")) {
-          // User needs to login first, but we'll keep the hash
-          setCurrentPage("landing");
+          setCurrentPage(hash);
         } else if (hash.startsWith("reset-password=") || hash.startsWith("verify-email=")) {
           // Navigate to password reset or verify email page
           setCurrentPage(hash);
@@ -180,7 +181,10 @@ function App() {
     setUser(userData);
     setIsAuthenticated(true);
 
-    if (!userData.name || !userData.department) {
+    const hash = window.location.hash.slice(1);
+    if (hash.startsWith("product-")) {
+      setCurrentPage(hash);
+    } else if (!userData.name || !userData.department) {
       setCurrentPage("profile");
     } else {
       setCurrentPage("landing");
