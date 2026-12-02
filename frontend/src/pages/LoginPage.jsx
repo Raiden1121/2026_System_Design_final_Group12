@@ -4,7 +4,7 @@ import pineLan from '../assets/pineLan.webp';
 import { useTranslation } from 'react-i18next';
 import { colleges } from '../data/mock';
 
-const LoginPage = ({ onLogin, onBack }) => {
+const LoginPage = ({ onLogin, onBack, portalError }) => {
     const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState('external'); // 'external' or 'password'
     const [showPassword, setShowPassword] = useState(false);
@@ -24,7 +24,11 @@ const LoginPage = ({ onLogin, onBack }) => {
         gender: ''
     });
 
-    const [error, setError] = useState('');
+    const [error, setError] = useState(() => portalError === 'no_code'
+        ? 'Portal 未提供授權碼，請重試。'
+        : portalError === 'portal_unavailable'
+            ? 'Portal 登入尚未設定，請改用 Email 登入。'
+            : portalError ? 'Portal 登入失敗，請重試。' : '');
     const [loading, setLoading] = useState(false);
 
     const handleInputChange = (e) => {
@@ -185,6 +189,11 @@ const LoginPage = ({ onLogin, onBack }) => {
                             <div className="text-xs text-gray-400 mt-8 text-center">
                                 {t('auth.portal_desc', { defaultValue: '透過 Portal 認證您的學生身分，安全、快速、無需額外註冊' })}
                             </div>
+                            {portalError && error && (
+                                <div role="alert" className="w-full p-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm text-center">
+                                    {error}
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -284,7 +293,7 @@ const LoginPage = ({ onLogin, onBack }) => {
                                     </div>
                                     <h3 className="text-xl font-medium text-pine-900">{t('auth.reset_sent_title', { defaultValue: '信件已寄出' })}</h3>
                                     <p className="text-pine-600 text-sm leading-relaxed">
-                                        {t('auth.reset_sent_desc', { defaultValue: '如果此信箱存在於系統中，我們已經將密碼重設連結寄到您的信箱（為了測試，請查看後端終端機 Console）。' })}
+                                        {t('auth.reset_sent_desc', { defaultValue: '如果此信箱存在於系統中，我們已經將密碼重設連結寄到您的信箱。' })}
                                     </p>
                                     <button
                                         type="button"

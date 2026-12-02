@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Star, Package, Plus, X, User, Mail, IdCard, ArrowRight, AlertTriangle, Heart, Camera, CheckCircle, AlertCircle, ChevronDown, ChevronUp, MapPin } from 'lucide-react';
 import { categories, meetingPointCategories } from '../data/mock';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import pineLan from '../assets/pineLan.webp';
 import pineLogo from '../assets/pineLogo.webp';
 import ImageCropper from '../components/ImageCropper';
 import heic2any from 'heic2any';
+import { normalizeProductImage } from '../utils/productImages';
 import {
     DndContext,
     closestCenter,
@@ -200,7 +201,7 @@ const ProfilePage = ({ user, onLogout, setCurrentPage, onNavigateToProduct, onUs
         return null; // For emoji or text, handle in render
     };
 
-    const renderAvatar = (avatarUrl, sizeClass = "w-20 h-20 md:w-24 md:h-24", textSize = "text-4xl") => {
+    const renderAvatar = (avatarUrl, textSize = "text-4xl") => {
         const url = getAvatarUrl(avatarUrl);
         if (url) {
             return <img src={url} alt="Avatar" className={`w-full h-full object-cover rounded-full`} />;
@@ -208,7 +209,7 @@ const ProfilePage = ({ user, onLogout, setCurrentPage, onNavigateToProduct, onUs
         return <span className={textSize}>{avatarUrl || '👤'}</span>;
     };
 
-    const handleImageSelect = (e) => {
+    const handleImageSelect = async (e) => {
         const files = Array.from(e.target.files);
         if (files.length === 0) return;
 
@@ -217,18 +218,19 @@ const ProfilePage = ({ user, onLogout, setCurrentPage, onNavigateToProduct, onUs
             return;
         }
 
-        const newItems = files.map(file => {
-            const url = URL.createObjectURL(file);
-            return {
-                id: url,
-                type: 'new',
-                url: url,
-                file: file
-            };
-        });
-
-        setImageList(prev => [...prev, ...newItems]);
-        e.target.value = '';
+        try {
+            const processed = await Promise.all(files.map(normalizeProductImage));
+            const newItems = processed.map(file => {
+                const url = URL.createObjectURL(file);
+                return { id: url, type: 'new', url, file };
+            });
+            setImageList(prev => [...prev, ...newItems]);
+        } catch (error) {
+            console.error('Error processing product images:', error);
+            alert('圖片處理失敗，請重試');
+        } finally {
+            e.target.value = '';
+        }
     };
 
     const removeImage = (id) => {
@@ -258,7 +260,7 @@ const ProfilePage = ({ user, onLogout, setCurrentPage, onNavigateToProduct, onUs
             } else if (Array.isArray(product.images)) {
                 initialImages = product.images;
             }
-        } catch (e) {
+        } catch {
             initialImages = [];
         }
 
@@ -840,15 +842,15 @@ const ProfilePage = ({ user, onLogout, setCurrentPage, onNavigateToProduct, onUs
                         favorites.map(product => (
                             <div
                                 key={product.id}
-                                className={`flex items-center gap-4 p-4 border border-pine-100 rounded-xl hover:bg-cream-50 transition ${product.status === 'sold' ? 'opacity-60' : ''}`}>
+                                className={`flex items-center gap-4 p-4 border border-pine-100 rounded-xl transition ${product.deleted ? 'opacity-60' : 'hover:bg-cream-50'} ${product.status === 'sold' ? 'opacity-60' : ''}`}>
                                 <div
-                                    onClick={() => onNavigateToProduct ? onNavigateToProduct(product.id) : setCurrentPage(`product-${product.id}`)}
-                                    className={`w-16 h-16 bg-cream-50 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 text-pine-600 overflow-hidden cursor-pointer ${product.status === 'sold' ? 'grayscale' : ''}`}>
+                                    onClick={() => { if (!product.deleted) onNavigateToProduct ? onNavigateToProduct(product.id) : setCurrentPage(`product-${product.id}`); }}
+                                    className={`w-16 h-16 bg-cream-50 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 text-pine-600 overflow-hidden ${product.deleted ? '' : 'cursor-pointer'} ${product.status === 'sold' || product.deleted ? 'grayscale' : ''}`}>
                                     {getProductImage(product)}
                                 </div>
                                 <div
-                                    onClick={() => onNavigateToProduct ? onNavigateToProduct(product.id) : setCurrentPage(`product-${product.id}`)}
-                                    className="flex-1 min-w-0 cursor-pointer">
+                                    onClick={() => { if (!product.deleted) onNavigateToProduct ? onNavigateToProduct(product.id) : setCurrentPage(`product-${product.id}`); }}
+                                    className={`flex-1 min-w-0 ${product.deleted ? '' : 'cursor-pointer'}`}>
                                     <h4 className="font-medium text-pine-900 truncate">{product.title}</h4>
                                     <p className="text-sm text-pine-500 mt-1">NT$ {product.price?.toLocaleString()}</p>
                                 </div>
@@ -861,6 +863,7 @@ const ProfilePage = ({ user, onLogout, setCurrentPage, onNavigateToProduct, onUs
                                             已售出
                                         </span>
                                     )}
+                                    {product.deleted && <span className="text-xs text-pine-400 bg-pine-100 px-2 py-0.5 rounded-full">已下架</span>}
                                 </div>
                                 <button
                                     onClick={async (e) => {
@@ -924,7 +927,7 @@ const ProfilePage = ({ user, onLogout, setCurrentPage, onNavigateToProduct, onUs
                                     type="file"
                                     id="edit-image-upload"
                                     onChange={handleImageSelect}
-                                    accept="image/*"
+                                    accept="image/*,.heic,.heif"
                                     multiple
                                     className="hidden"
                                 />
@@ -1209,7 +1212,7 @@ const ProfilePage = ({ user, onLogout, setCurrentPage, onNavigateToProduct, onUs
                                 <div className="flex flex-col items-center mb-6">
                                     <div className="relative group cursor-pointer">
                                         <div className="w-28 h-28 rounded-full overflow-hidden bg-stone-200 border-4 border-white shadow-lg flex items-center justify-center">
-                                            {renderAvatar(avatarPreview || user?.avatar, "w-full h-full", "text-5xl")}
+                                            {renderAvatar(avatarPreview || user?.avatar, "text-5xl")}
                                         </div>
                                         <label htmlFor="avatar-upload" className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
                                             <Camera className="text-white" size={32} />

@@ -18,4 +18,19 @@ spring:
 app:
   jwt-secret: ${JWT_SECRET:}
   upload-dir: ${APP_UPLOAD_DIR:./uploads}
-  cors-origins: ${APP_CORS_ORIGINS:http://localhost:5173}
+  cors-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  frontend-url: ${APP_FRONTEND_URL:http://localhost:5173}
+  smtp:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    from: ${SMTP_FROM:}
+    starttls: ${SMTP_STARTTLS:true}
+  portal:
+    client-id: ${PORTAL_CLIENT_ID:}
+    client-secret: ${PORTAL_CLIENT_SECRET:}
+    redirect-uri: ${PORTAL_REDIRECT_URI:}
+    authorization-url: ${PORTAL_AUTHORIZATION_URL:https://portal.ncu.edu.tw/oauth2/authorization}
+    token-url: ${PORTAL_TOKEN_URL:https://portal.ncu.edu.tw/oauth2/token}
+    user-info-url: ${PORTAL_USER_INFO_URL:https://portal.ncu.edu.tw/apis/oauth/v1/info}

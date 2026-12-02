@@ -3,6 +3,7 @@ import { Star, MapPin, Share2, ArrowLeft, X, Plus, ChevronDown, ChevronUp, Check
 import ProductCard from '../components/products/ProductCard';
 import { categories, conditions, meetingPointCategories } from '../data/mock';
 import { useTranslation } from 'react-i18next';
+import { normalizeProductImage } from '../utils/productImages';
 
 const sortOptionsKeys = [
     { value: 'default', labelKey: 'home.sort_default', defaultLabel: '預設排序' },
@@ -73,7 +74,7 @@ const SellerPage = ({ sellerId, setCurrentPage, onProductClick, currentUserId, s
         };
 
         if (sellerId) fetchData();
-    }, [sellerId]);
+    }, [sellerId, t]);
 
     // Close location picker when clicking outside
     useEffect(() => {
@@ -113,7 +114,7 @@ const SellerPage = ({ sellerId, setCurrentPage, onProductClick, currentUserId, s
             } else if (Array.isArray(product.images)) {
                 initialImages = product.images;
             }
-        } catch (e) {
+        } catch {
             initialImages = [];
         }
 
@@ -150,19 +151,24 @@ const SellerPage = ({ sellerId, setCurrentPage, onProductClick, currentUserId, s
         setShowDeleteConfirm(false);
     };
 
-    const handleImageSelect = (e) => {
+    const handleImageSelect = async (e) => {
         const files = Array.from(e.target.files);
         if (files.length === 0) return;
         const remainingSlots = 5 - imageList.length;
         const filesToAdd = files.slice(0, remainingSlots);
-        const newItems = filesToAdd.map(file => ({
-            id: URL.createObjectURL(file),
-            type: 'new',
-            file: file,
-            url: URL.createObjectURL(file)
-        }));
-        setImageList(prev => [...prev, ...newItems]);
-        e.target.value = '';
+        try {
+            const processed = await Promise.all(filesToAdd.map(normalizeProductImage));
+            const newItems = processed.map(file => {
+                const url = URL.createObjectURL(file);
+                return { id: url, type: 'new', file, url };
+            });
+            setImageList(prev => [...prev, ...newItems]);
+        } catch (error) {
+            console.error('Error processing product images:', error);
+            alert('圖片處理失敗，請重試');
+        } finally {
+            e.target.value = '';
+        }
     };
 
     const removeImage = (id) => {
@@ -269,13 +275,9 @@ const SellerPage = ({ sellerId, setCurrentPage, onProductClick, currentUserId, s
         if (!token) return;
 
         try {
-            const response = await fetch(`${import.meta.env.VITE_API_URL}/api/products/${editingProduct.id}`, {
-                method: 'PUT',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ reserved: !editingProduct.reserved })
+            const response = await fetch(`${import.meta.env.VITE_API_URL}/api/products/${editingProduct.id}/reserve`, {
+                method: 'PATCH',
+                headers: { 'Authorization': `Bearer ${token}` }
             });
 
             if (response.ok) {
@@ -440,7 +442,7 @@ const SellerPage = ({ sellerId, setCurrentPage, onProductClick, currentUserId, s
                                             <input
                                                 ref={fileInputRef}
                                                 type="file"
-                                                accept="image/*"
+                                                accept="image/*,.heic,.heif"
                                                 multiple
                                                 className="hidden"
                                                 onChange={handleImageSelect}

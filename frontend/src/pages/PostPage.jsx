@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Plus, X, CheckCircle, AlertCircle, ChevronDown, ChevronUp, MapPin, Truck } from 'lucide-react';
 import { categories, conditions, meetingPointCategories } from '../data/mock';
 import ImageCropper from '../components/ImageCropper';
-import heic2any from 'heic2any';
+import { normalizeProductImage } from '../utils/productImages';
 import {
     DndContext,
     closestCenter,
@@ -133,33 +133,7 @@ const PostPage = ({ setCurrentPage }) => {
         try {
             const processedFiles = [];
 
-            for (const file of files) {
-                // Check if file is HEIC/HEIF
-                const isHeic = file.type === 'image/heic' ||
-                    file.type === 'image/heif' ||
-                    file.name.toLowerCase().endsWith('.heic') ||
-                    file.name.toLowerCase().endsWith('.heif');
-
-                if (isHeic) {
-                    // Convert HEIC to JPEG
-                    const convertedBlob = await heic2any({
-                        blob: file,
-                        toType: 'image/jpeg',
-                        quality: 0.9
-                    });
-
-                    const blob = Array.isArray(convertedBlob) ? convertedBlob[0] : convertedBlob;
-                    const convertedFile = new File(
-                        [blob],
-                        file.name.replace(/\.heic$/i, '.jpg').replace(/\.heif$/i, '.jpg'),
-                        { type: 'image/jpeg' }
-                    );
-
-                    processedFiles.push(convertedFile);
-                } else {
-                    processedFiles.push(file);
-                }
-            }
+            for (const file of files) processedFiles.push(await normalizeProductImage(file));
 
             // Queue files for cropping
             if (processedFiles.length > 0) {

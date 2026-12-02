@@ -4,6 +4,7 @@ import edu.ncu.systemdesign.common.AppException;
 import edu.ncu.systemdesign.common.CurrentUser;
 import edu.ncu.systemdesign.common.JwtService;
 import edu.ncu.systemdesign.common.UploadStorage;
+import edu.ncu.systemdesign.auth.UserRepository;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,7 @@ import java.util.Map;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -76,6 +78,7 @@ class CommonInfrastructureTest {
     @Autowired MockMvc mvc;
     @Autowired JwtService jwtService;
     @Autowired UploadStorage uploads;
+    @Autowired UserRepository users;
 
     @Test
     void bearerTokenExposesUserIdAndRejectsMissingOrInvalidTokens() throws Exception {
@@ -109,6 +112,72 @@ class CommonInfrastructureTest {
         String path = uploads.save(new MockMultipartFile("image", "picture.png", "image/png", new byte[] {1, 2, 3}));
         mvc.perform(get(path)).andExpect(status().isOk())
                 .andExpect(content().bytes(new byte[] {1, 2, 3}));
+    }
+
+    @Test
+    void missingMailAndPortalSettingsReturnClearServiceErrors() throws Exception {
+        mvc.perform(post("/api/auth/register").contentType("application/json").content("""
+                {"email":"unavailable@example.invalid","password":"secret12","name":"無郵件","studentId":"555555555"}
+                """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("郵件服務尚未設定"));
+        mvc.perform(post("/api/auth/forgot-password").contentType("application/json")
+                        .content("{\"email\":\"missing@example.invalid\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("郵件服務尚未設定"));
+        mvc.perform(get("/api/auth/portal"))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", "http://localhost:5173/login?error=portal_unavailable"));
+        org.assertj.core.api.Assertions.assertThat(users.findByEmail("unavailable@example.invalid")).isEmpty();
+    }
+
+    @Test
+    void authEndpointsLimitRepeatedRequestsPerIpWithoutLimitingOtherIps() throws Exception {
+        for (int attempt = 0; attempt < 300; attempt++) {
+            mvc.perform(post("/api/auth/login").with(request -> {
+                        request.setRemoteAddr("198.51.100.37");
+                        return request;
+                    }).contentType("application/json").content("{\"email\":\"\",\"password\":\"\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post("/api/auth/login").with(request -> {
+                    request.setRemoteAddr("198.51.100.37");
+                    return request;
+                }).contentType("application/json").content("{\"email\":\"\",\"password\":\"\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.message").value("登入嘗試次數過多，為保護帳戶安全，請稍後再試。"));
+        mvc.perform(post("/api/auth/login").with(request -> {
+                    request.setRemoteAddr("198.51.100.38");
+                    return request;
+                }).contentType("application/json").content("{\"email\":\"\",\"password\":\"\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void allAnonymousAuthPostRoutesShareTheSameRateLimit() throws Exception {
+        String ip = "198.51.100.39";
+        for (int attempt = 0; attempt < 298; attempt++) {
+            mvc.perform(post("/api/auth/login").with(request -> {
+                        request.setRemoteAddr(ip);
+                        return request;
+                    }).contentType("application/json").content("{\"email\":\"\",\"password\":\"\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post("/api/auth/forgot-password").with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                }).contentType("application/json").content("{\"email\":\"\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/reset-password").with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                }).contentType("application/json").content("{\"token\":\"\",\"newPassword\":\"\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/verify-email").with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                }).contentType("application/json").content("{\"token\":\"\"}"))
+                .andExpect(status().isTooManyRequests());
     }
 
     @RestController

@@ -15,7 +15,9 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 
 function App() {
-  const [currentPage, setCurrentPage] = useState("landing");
+  const [portalError] = useState(() => window.location.pathname === "/login"
+    ? new URLSearchParams(window.location.search).get("error") : null);
+  const [currentPage, setCurrentPage] = useState(() => window.location.pathname === "/login" ? "login" : "landing");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState(null);
   const [notifications, setNotifications] = useState([]);
@@ -92,6 +94,9 @@ function App() {
   // Check for token in URL (OAuth callback) or localStorage on mount
   useEffect(() => {
     const checkAuth = async () => {
+      if (portalError) {
+        window.history.replaceState({}, document.title, "/");
+      }
       let token = localStorage.getItem("token");
 
       // Check URL for token from OAuth redirect
@@ -167,7 +172,7 @@ function App() {
     };
 
     checkAuth();
-  }, []);
+  }, [portalError]);
 
   const handleLogin = (userData) => {
     setUser(userData);
@@ -375,6 +380,7 @@ function App() {
           <LoginPage
             onLogin={handleLogin}
             onBack={() => setCurrentPage("landing")}
+            portalError={portalError}
           />
         )}
         {currentPage.startsWith("reset-password=") && (

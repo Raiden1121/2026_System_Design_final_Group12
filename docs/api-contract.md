@@ -1,6 +1,6 @@
 # HTTP API 對照（Task 1）
 
-來源：`secondhand/backend/src/index.js`、`src/routes/*.js`、`src/controllers/*.js`、`prisma/schema.prisma`，以及 `secondhand/src` 的實際 `fetch` 呼叫。此表記錄原站目前的 43 個 `/api` HTTP 路由，供後續 Java Controller/DTO 與 React 對照；目前 `SystemDesign/backend/` 尚未實作。`secondhand` 原檔未更動。
+來源：`secondhand/backend/src/index.js`、`src/routes/*.js`、`src/controllers/*.js`、`prisma/schema.prisma`，以及 `secondhand/src` 的實際 `fetch` 呼叫。此表記錄原站目前的 43 個 `/api` HTTP 路由，供 Java Controller/DTO 與 React 對照；Task 3 已實作 Auth 十個路由，Task 4 已實作 Products 八個、Favorites 四個、Reports 一個路由，其餘依後續 Task 開發。`secondhand` 原檔未更動。
 
 ## 共通約定與資料形狀
 
@@ -30,7 +30,9 @@
 | GET | `/api/auth/portal/callback` | 公開 | query `code` | 302 至前端 `/?token=<JWT>` | Portal 回呼，`App` 讀取 query token | 無 code：302 `/login?error=no_code`；失敗：302 `/login?error=auth_failed` |
 | GET | `/api/auth/users/:id` | 公開 | path `id` | `{id,name,department,avatar,rating,reviewCount}`；後二者原站固定 `4.8/12` | `SellerPage` | 404 用戶不存在 |
 
-注意：原 `reset-password` controller 計算新雜湊後沒有寫回資料庫，回成功訊息不代表密碼已更新；Java 移植需修正並以測試驗證。Portal 回呼的錯誤轉址是 `/login?...`，而目前 React 用 `App` 內部狀態／hash 導航，後續 Portal 瀏覽器驗收需確認此路徑。
+Task 3 Java 實作已修正原 `reset-password` 未寫入資料庫的問題，並以重設後登入測試驗證。Portal 回呼維持 `/login?error=...`；React 現會顯示錯誤訊息。Portal 尚未設定時，`GET /api/auth/portal` 會轉址到 `/login?error=portal_unavailable`，避免瀏覽器停在設定錯誤的 JSON 頁面。
+原登入表單標示「學號 / Email」，但 Node 後端只查 email。Java 的 `POST /api/auth/login` 保留 `email` 輸入欄位，並接受其中填入學號或 email，以符合現有畫面。
+五個匿名 Auth POST 共用每 IP 每 15 分鐘 300 次的速率限制。Portal 綁定相同學號與信箱的未驗證本機帳號時，會廢除既有密碼，避免預先註冊的帳號在 Portal 驗證後被他人登入。
 
 ## Products（8）
 
@@ -45,7 +47,9 @@
 | DELETE | `/api/products/sold/all` | B | 無 | `{message,count}`；只將自己已售且未刪商品標為 deleted | `ProfilePage` 清理已售商品 | 401/403 JWT |
 | DELETE | `/api/products/:id` | B | path `id` | `{message}`；軟刪除 | `ProfilePage`、`SellerPage` | 404 商品不存在；403 非賣家 |
 
-商品編輯的原 controller 以 `imageOrder` 決定順序，解析失敗才用 `existingImages` 加新圖；即使沒有圖片欄位也會重寫 `images`。`SellerPage` 保留按鈕的 `PUT` 不會更新 `reserved`，而且缺少 `title/price` 可能觸發錯誤；這是現有呼叫差異，後續應改用既有 `PATCH /reserve`。
+商品編輯的原 controller 以 `imageOrder` 決定順序，解析失敗才用 `existingImages` 加新圖；即使沒有圖片欄位也會重寫 `images`。原 `SellerPage` 保留按鈕曾以 `PUT` 呼叫，無法更新 `reserved`；Task 4 已改用既有 `PATCH /reserve`。
+
+Task 4 Java 實作會驗證 `imageOrder`、既有圖片歸屬與最多 5 張，拒絕無效順序；商品詳情對軟刪除商品回 404。收藏清單仍回傳已下架商品及 `deleted: true`，供使用者取消收藏；前端不再導向其詳情。`SellerPage` 的保留按鈕已改用 `PATCH /reserve`。上架與編輯時，前端將 HEIC/HEIF 轉為 JPEG 後預覽及上傳。商品、收藏與檢舉資料由 PostgreSQL 保存；八個商品路由不是八筆固定資料。
 
 ## Chat（6）
 
