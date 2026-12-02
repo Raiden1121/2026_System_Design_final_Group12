@@ -70,11 +70,13 @@ SystemDesign/
 
 **Interfaces:** `User`、`Product`、`Chat`、`Message`、`Notification`、`Favorite`、`Report`、`Transaction`、`Rating` 的欄位與關聯以 `secondhand/backend/prisma/schema.prisma` 為來源；Java DTO 對外維持 Task 1 契約。
 
-- [ ] 建立可由 `./mvnw test`、`./mvnw spring-boot:run` 啟動的 Spring Boot 骨架；鎖定 Java 與 Spring Boot 版本。
-- [ ] 確認 Maven Wrapper 在本機能下載依賴並執行；若網路受限，先取得可重現的建置環境，再開始宣稱 Java 測試通過。
-- [ ] 建立隔離的 PostgreSQL 容器、資料庫 migration、設定範本及不含私人資料的種子資料。
-- [ ] 實作 JWT 身分取得、跨來源設定、統一錯誤回應、上傳目錄與 `/uploads/**` 靜態讀取。
-- [ ] 用資料庫整合測試核對九個模型、關聯、唯一鍵、刪除規則與新庫重建。
+- [x] 建立可由 `./mvnw test`、`./mvnw spring-boot:run` 啟動的 Spring Boot 骨架；鎖定 Java 與 Spring Boot 版本。
+- [x] 確認 Maven Wrapper 在本機能下載依賴並執行；若網路受限，先取得可重現的建置環境，再開始宣稱 Java 測試通過。
+- [x] 建立隔離的 PostgreSQL 容器、資料庫 migration、設定範本及不含私人資料的種子資料。
+- [x] 實作 JWT 身分取得、跨來源設定、統一錯誤回應、上傳目錄與 `/uploads/**` 靜態讀取。
+- [x] 用資料庫整合測試核對九個模型、關聯、唯一鍵、刪除規則與新庫重建。
+
+Task 2 本機驗證：`./mvnw test` 共 12 個測試通過；`./mvnw package` 產生可執行 JAR；獨立 Docker Compose PostgreSQL 容器達健康狀態，`./mvnw spring-boot:run` 套用 V1 migration 後在 8080 啟動，受保護的 API 回應 401。測試容器已停止，資料庫 volume 保留。
 
 ### Task 3：帳號、個人資料、郵件與 Portal
 

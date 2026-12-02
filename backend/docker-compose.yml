@@ -1,0 +1,21 @@
+name: systemdesign-marketplace
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: ${DB_NAME:-systemdesign_marketplace}
+      POSTGRES_USER: ${DB_USERNAME:-systemdesign}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5435}:5432"
+    volumes:
+      - marketplace_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-systemdesign} -d ${DB_NAME:-systemdesign_marketplace}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  marketplace_pg_data:
