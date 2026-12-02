@@ -99,4 +99,14 @@ class CarbonEstimatorTest {
                 + "{\"cc_id\":2,\"weight\":1}]}";
         assertThat(estimator.estimate("自行車", "正常", "交通工具")).isEqualTo(7.0);
     }
+
+    @Test
+    void compositeRejectsFractionalCategoryId() {
+        gemini.enabled = true;
+        factors.rows = List.of(new EmissionCategory(1, "鋼材", "材料", "鋼"));
+        factors.values = Map.of(1, 9.0);
+        gemini.composite = "{\"components\":[{\"cc_id\":1.9,\"weight\":1}]}";
+        assertThat(estimator.estimate("自行車", "正常", "交通工具")).isZero();
+        assertThat(factors.coefficientReads).isEmpty();
+    }
 }

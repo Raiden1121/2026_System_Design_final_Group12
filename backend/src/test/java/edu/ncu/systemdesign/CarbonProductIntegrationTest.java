@@ -20,6 +20,9 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -33,6 +36,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class CarbonProductIntegrationTest {
     private static final EmbeddedPostgres POSTGRES = startPostgres();
+    private static final CountDownLatch DELAY_ENTERED = new CountDownLatch(1);
+    private static final CountDownLatch DELAY_RELEASE = new CountDownLatch(1);
+    private static final CountDownLatch FAILURE_REQUEST = new CountDownLatch(1);
     private static final HttpServer GEMINI = startGemini();
 
     private static EmbeddedPostgres startPostgres() {
@@ -46,6 +52,12 @@ class CarbonProductIntegrationTest {
             server.createContext("/generate", exchange -> {
                 String request = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 boolean fail = request.contains("估算失敗");
+                if (fail) FAILURE_REQUEST.countDown();
+                if (request.contains("延遲估算")) {
+                    DELAY_ENTERED.countDown();
+                    try { DELAY_RELEASE.await(10, TimeUnit.SECONDS); }
+                    catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+                }
                 byte[] body = (fail ? "{\"error\":\"unavailable\"}"
                         : "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"159\"}]}}]}")
                         .getBytes(StandardCharsets.UTF_8);
@@ -128,8 +140,40 @@ class CarbonProductIntegrationTest {
                         .param("description", "正常").param("category", "設備")
                         .header("Authorization", bearer))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
-        Thread.sleep(250);
+        assertThat(FAILURE_REQUEST.await(2, TimeUnit.SECONDS)).isTrue();
         assertThat(products.findById(failedId).orElseThrow().getCarbonSaved()).isZero();
+    }
+
+    @Test
+    void productCreationReturnsWhileGeminiIsStillWaiting() throws Exception {
+        User seller = new User();
+        seller.setName("延遲估算賣家");
+        seller.setEmail("carbon-delay@example.invalid");
+        seller.setStudentId("carbon-delay");
+        seller.setPassword("unused");
+        seller.setVerified(true);
+        seller = users.saveAndFlush(seller);
+        String bearer = "Bearer " + jwt.issue(seller.getId());
+
+        var caller = Executors.newSingleThreadExecutor();
+        try {
+            var creation = caller.submit(() -> mvc.perform(multipart("/api/products")
+                            .param("title", "延遲估算商品").param("price", "100")
+                            .param("description", "正常").param("category", "設備")
+                            .header("Authorization", bearer))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+            try {
+                int id = jsonId(creation.get(2, TimeUnit.SECONDS));
+                assertThat(DELAY_ENTERED.await(2, TimeUnit.SECONDS)).isTrue();
+                assertThat(products.findById(id).orElseThrow().getCarbonSaved()).isZero();
+                DELAY_RELEASE.countDown();
+                awaitCarbon(id, 0.5313);
+            } finally {
+                DELAY_RELEASE.countDown();
+            }
+        } finally {
+            caller.shutdownNow();
+        }
     }
 
     private int jsonId(String body) throws Exception {

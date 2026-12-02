@@ -74,7 +74,8 @@ public class CarbonEstimator {
             for (JsonNode component : components) {
                 JsonNode idNode = component.path("cc_id");
                 JsonNode weightNode = component.path("weight");
-                if (!idNode.canConvertToInt()) continue;
+                if (!idNode.isNumber() || !idNode.canConvertToInt()
+                        || idNode.doubleValue() != Math.rint(idNode.doubleValue())) continue;
                 int id = idNode.asInt();
                 double weight;
                 try { weight = Double.parseDouble(weightNode.asText()); }

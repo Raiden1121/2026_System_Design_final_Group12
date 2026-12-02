@@ -102,5 +102,5 @@ Task 6 Java 實作沿用 PostgreSQL 儲存聊天室、訊息與通知。讀取�
 
 - `SystemDesign/frontend/vite.config.js` 預設把既有頁面所用的 `VITE_API_URL` 設成空字串，使 fetch、圖片及 Portal 入口走同源 `/api`、`/uploads`。開發伺服器將 `/api`、`/uploads` 代理到 `VITE_API_PROXY_TARGET`（預設 `http://localhost:8080`）；`frontend/.env.example` 提供設定範本。部署到非同源 API 時可明確設定 `VITE_API_URL`，建置後會固定在 bundle 中。
 - React 使用 `App.jsx` 的頁面狀態導覽，分享連結以 `#product-<id>`、重設密碼以 `#reset-password=<token>`、驗證信以 `#verify-email=<token>` 導向；此 Task 保留其導覽實作。
-- Task 5 Java 端已實作交易、評價、通知路由。賣家確認時以商品資料列鎖避免重複成交，並取消該商品其他待處理請求、通知買家；有成交記錄的商品不可重新上架或再次成交。評價狀態僅開放交易當事人查詢。碳減量統計只計入已確認或完成交易，商品的碳減量估算由 Task 7 實作。
+- Task 5 Java 端已實作交易、評價、通知路由。賣家確認時以商品資料列鎖避免重複成交，並取消該商品其他待處理請求、通知買家；有成交記錄的商品不可重新上架或再次成交。評價狀態僅開放交易當事人查詢。Task 7 在商品建立提交後背景估算碳減量，從 `backend/data/emission_factors.db` 唯讀查係數，Gemini 單一分類未命中時依原站規則嘗試複合分類並加權。建立回應的 `carbonSaved` 初值為 0；背景成功後商品查詢顯示更新值。未設定金鑰、無匹配或外部估算失敗時保留 0，不影響上架。碳減量統計只計入已有 confirmed/completed 交易的商品，且每商品計一次。
 - 上表其餘路由記錄原始 HTTP 行為，**不表示 Java 端全部已完成**。原站商品詳情可查到軟刪商品，聊天訊息列表缺少參與者檢查；後續 Java 實作與測試需按計畫的安全與一致性要求處理，同時核對對外欄位。
