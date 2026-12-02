@@ -39,8 +39,8 @@ const NotificationPage = ({ notifications, onMarkAsRead, onMarkAllAsRead, onConf
         try {
             const data = JSON.parse(notification.data);
             setProcessingIds(prev => ({ ...prev, [notification.id]: 'cancelling' }));
-            await onCancelPurchase(data.transactionId);
-            onMarkAsRead(notification.id);
+            const success = await onCancelPurchase(data.transactionId);
+            if (success) onMarkAsRead(notification.id);
         } catch (error) {
             console.error('Error cancelling purchase:', error);
         } finally {

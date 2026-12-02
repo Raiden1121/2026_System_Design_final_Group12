@@ -5,11 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.ncu.systemdesign.auth.User;
 import edu.ncu.systemdesign.auth.UserRepository;
 import edu.ncu.systemdesign.common.JwtService;
+import edu.ncu.systemdesign.common.AppException;
 import edu.ncu.systemdesign.notification.NotificationRepository;
 import edu.ncu.systemdesign.product.Product;
 import edu.ncu.systemdesign.product.ProductRepository;
 import edu.ncu.systemdesign.rating.RatingRepository;
 import edu.ncu.systemdesign.transaction.TransactionRepository;
+import edu.ncu.systemdesign.transaction.TransactionService;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,16 +19,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.IOException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -58,6 +65,7 @@ class TransactionRatingApiTest {
     @Autowired UserRepository users;
     @Autowired ProductRepository products;
     @Autowired TransactionRepository transactions;
+    @Autowired TransactionService transactionService;
     @Autowired RatingRepository ratings;
     @Autowired NotificationRepository notifications;
 
@@ -183,6 +191,59 @@ class TransactionRatingApiTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].type").value("purchase_cancelled"));
         mvc.perform(get("/api/transactions/carbon-stats"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalCarbonSaved").value(2.5));
+    }
+
+    @Test
+    void confirmedProductCannotBeRelistedForAnotherSale() throws Exception {
+        User seller = user("seller");
+        User first = user("first");
+        User second = user("second");
+        Product product = product(seller);
+        int firstId = request(first, product);
+        int secondId = request(second, product);
+        mvc.perform(patch("/api/transactions/{id}/confirm", firstId)
+                .header("Authorization", bearer(seller))).andExpect(status().isOk());
+
+        mvc.perform(multipart(HttpMethod.PUT, "/api/products/{id}", product.getId())
+                        .param("status", "active")
+                        .header("Authorization", bearer(seller)))
+                .andExpect(status().isBadRequest());
+        assertThat(products.findById(product.getId()).orElseThrow().getStatus()).isEqualTo("sold");
+        mvc.perform(post("/api/transactions").header("Authorization", bearer(second))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productId\":" + product.getId() + "}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/transactions/{id}/confirm", secondId)
+                .header("Authorization", bearer(seller))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void concurrentConfirmationsSerializeOnTheProductRow() throws Exception {
+        User seller = user("seller");
+        Product product = product(seller);
+        int firstId = request(user("first"), product);
+        int secondId = request(user("second"), product);
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> {
+                start.await();
+                try { transactionService.confirm(seller.getId(), firstId); return "confirmed"; }
+                catch (AppException error) { return "rejected:" + error.getStatus().value(); }
+            });
+            var second = pool.submit(() -> {
+                start.await();
+                try { transactionService.confirm(seller.getId(), secondId); return "confirmed"; }
+                catch (AppException error) { return "rejected:" + error.getStatus().value(); }
+            });
+            start.countDown();
+            assertThat(java.util.List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder("confirmed", "rejected:400");
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(transactions.findByProductIdAndStatus(product.getId(), "confirmed")).hasSize(1);
+        assertThat(transactions.findByProductIdAndStatus(product.getId(), "cancelled")).hasSize(1);
     }
 
     @Test

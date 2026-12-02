@@ -100,4 +100,5 @@ Task 4 Java 實作會驗證 `imageOrder`、既有圖片歸屬與最多 5 張，�
 
 - `SystemDesign/frontend/vite.config.js` 預設把既有頁面所用的 `VITE_API_URL` 設成空字串，使 fetch、圖片及 Portal 入口走同源 `/api`、`/uploads`。開發伺服器將 `/api`、`/uploads` 代理到 `VITE_API_PROXY_TARGET`（預設 `http://localhost:8080`）；`frontend/.env.example` 提供設定範本。部署到非同源 API 時可明確設定 `VITE_API_URL`，建置後會固定在 bundle 中。
 - React 使用 `App.jsx` 的頁面狀態導覽，分享連結以 `#product-<id>`、重設密碼以 `#reset-password=<token>`、驗證信以 `#verify-email=<token>` 導向；此 Task 保留其導覽實作。
-- 上表是原始 HTTP 行為，**不表示 Java 端已完成**。原站商品詳情可查到軟刪商品，聊天訊息列表缺少參與者檢查，購買確認未鎖定同商品競爭交易；後續 Java 實作與測試需按計畫的安全與一致性要求處理，同時核對對外欄位。
+- Task 5 Java 端已實作交易、評價、通知路由。賣家確認時以商品資料列鎖避免重複成交，並取消該商品其他待處理請求、通知買家；有成交記錄的商品不可重新上架或再次成交。評價狀態僅開放交易當事人查詢。碳減量統計只計入已確認或完成交易，商品的碳減量估算由 Task 7 實作。
+- 上表其餘路由記錄原始 HTTP 行為，**不表示 Java 端全部已完成**。原站商品詳情可查到軟刪商品，聊天訊息列表缺少參與者檢查；後續 Java 實作與測試需按計畫的安全與一致性要求處理，同時核對對外欄位。

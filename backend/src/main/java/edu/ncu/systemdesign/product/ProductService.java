@@ -8,6 +8,7 @@ import edu.ncu.systemdesign.auth.UserRepository;
 import edu.ncu.systemdesign.common.AppException;
 import edu.ncu.systemdesign.common.UploadStorage;
 import edu.ncu.systemdesign.favorite.FavoriteRepository;
+import edu.ncu.systemdesign.transaction.TransactionRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,14 +27,16 @@ import java.util.stream.Collectors;
 public class ProductService {
     private final ProductRepository products;
     private final FavoriteRepository favorites;
+    private final TransactionRepository transactions;
     private final UserRepository users;
     private final UploadStorage uploads;
     private final ObjectMapper json;
 
-    public ProductService(ProductRepository products, FavoriteRepository favorites, UserRepository users,
-            UploadStorage uploads, ObjectMapper json) {
+    public ProductService(ProductRepository products, FavoriteRepository favorites,
+            TransactionRepository transactions, UserRepository users, UploadStorage uploads, ObjectMapper json) {
         this.products = products;
         this.favorites = favorites;
+        this.transactions = transactions;
         this.users = users;
         this.uploads = uploads;
         this.json = json;
@@ -98,7 +101,14 @@ public class ProductService {
         if (fields.containsKey("price")) product.setPrice(parsePrice(fields.get("price"), true));
         if (fields.containsKey("description")) product.setDescription(required(fields.get("description"), "請提供商品描述"));
         if (fields.containsKey("category")) product.setCategory(required(fields.get("category"), "請提供商品分類"));
-        if (fields.containsKey("status")) product.setStatus(required(fields.get("status"), "商品狀態無效"));
+        if (fields.containsKey("status")) {
+            String status = required(fields.get("status"), "商品狀態無效");
+            if (!"sold".equals(status) && transactions.existsByProductIdAndStatusIn(
+                    id, List.of("confirmed", "completed"))) {
+                throw new AppException(HttpStatus.BAD_REQUEST, "已成交商品不能重新上架");
+            }
+            product.setStatus(status);
+        }
         if (fields.containsKey("location")) product.setLocation(fields.get("location"));
         if (fields.containsKey("condition")) product.setCondition(required(fields.get("condition"), "商品狀況無效"));
         if (fields.containsKey("deliveryMethod")) product.setDeliveryMethod(required(fields.get("deliveryMethod"), "交付方式無效"));

@@ -257,7 +257,7 @@ function App() {
 
   const cancelPurchase = async (transactionId) => {
     const token = localStorage.getItem("token");
-    if (!token) return;
+    if (!token) return false;
 
     try {
       const response = await fetch(
@@ -268,13 +268,16 @@ function App() {
         }
       );
       if (response.ok) {
-        fetchNotifications();
+        await fetchNotifications();
+        return true;
       } else {
         const err = await response.json();
         console.error("Error cancelling purchase:", err.message);
+        return false;
       }
     } catch (error) {
       console.error("Error cancelling purchase:", error);
+      return false;
     }
   };
 
