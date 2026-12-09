@@ -35,6 +35,5 @@ app:
     token-url: ${PORTAL_TOKEN_URL:https://portal.ncu.edu.tw/oauth2/token}
     user-info-url: ${PORTAL_USER_INFO_URL:https://portal.ncu.edu.tw/apis/oauth/v1/info}
   carbon:
-    factors-db: ${CARBON_FACTORS_DB:./data/emission_factors.db}
     gemini-api-key: ${GEMINI_API_KEY:}
     gemini-endpoint: ${GEMINI_ENDPOINT:https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent}

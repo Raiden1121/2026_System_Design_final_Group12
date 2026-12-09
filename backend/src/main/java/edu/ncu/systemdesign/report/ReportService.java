@@ -2,13 +2,13 @@ package edu.ncu.systemdesign.report;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.ncu.systemdesign.auth.User;
-import edu.ncu.systemdesign.auth.UserRepository;
+import edu.ncu.systemdesign.auth.Member;
+import edu.ncu.systemdesign.auth.MemberRepository;
 import edu.ncu.systemdesign.common.AppException;
 import edu.ncu.systemdesign.notification.Notification;
 import edu.ncu.systemdesign.notification.NotificationRepository;
-import edu.ncu.systemdesign.product.Product;
-import edu.ncu.systemdesign.product.ProductRepository;
+import edu.ncu.systemdesign.product.Item;
+import edu.ncu.systemdesign.product.ItemRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,12 +19,12 @@ import java.util.Map;
 public class ReportService {
     private final ReportRepository reports;
     private final NotificationRepository notifications;
-    private final ProductRepository products;
-    private final UserRepository users;
+    private final ItemRepository products;
+    private final MemberRepository users;
     private final ObjectMapper json;
 
     public ReportService(ReportRepository reports, NotificationRepository notifications,
-            ProductRepository products, UserRepository users, ObjectMapper json) {
+            ItemRepository products, MemberRepository users, ObjectMapper json) {
         this.reports = reports;
         this.notifications = notifications;
         this.products = products;
@@ -37,13 +37,13 @@ public class ReportService {
         if (request.productId() == null || request.reason() == null || request.reason().isBlank()) {
             throw new AppException(HttpStatus.BAD_REQUEST, "請提供商品ID和檢舉原因");
         }
-        Product product = products.findById(request.productId())
+        Item product = products.findById(request.productId())
                 .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "商品不存在"));
         if (product.isDeleted()) throw new AppException(HttpStatus.NOT_FOUND, "商品不存在");
         if (product.getSeller().getId().equals(userId)) {
             throw new AppException(HttpStatus.BAD_REQUEST, "無法檢舉自己的商品");
         }
-        User user = users.findById(userId)
+        Member user = users.findById(userId)
                 .orElseThrow(() -> new AppException(HttpStatus.UNAUTHORIZED, "需要登入"));
         Report report = new Report();
         report.setUser(user);

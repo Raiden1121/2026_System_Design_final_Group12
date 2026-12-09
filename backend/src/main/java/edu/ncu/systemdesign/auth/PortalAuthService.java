@@ -9,11 +9,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PortalAuthService {
-    private final UserRepository users;
+    private final MemberRepository users;
     private final PasswordEncoder passwords;
     private final JwtService jwt;
 
-    public PortalAuthService(UserRepository users, PasswordEncoder passwords, JwtService jwt) {
+    public PortalAuthService(MemberRepository users, PasswordEncoder passwords, JwtService jwt) {
         this.users = users;
         this.passwords = passwords;
         this.jwt = jwt;
@@ -27,7 +27,7 @@ public class PortalAuthService {
         String studentId = profile.studentId().trim();
         String email = AuthService.blank(profile.email())
                 ? studentId + "@cc.ncu.edu.tw" : AuthService.normalizeEmail(profile.email());
-        User user = users.findByStudentId(studentId).orElse(null);
+        Member user = users.findByStudentId(studentId).orElse(null);
         if (user != null && !user.getEmail().equalsIgnoreCase(email)) {
             throw new AppException(HttpStatus.CONFLICT, "Portal 身分與既有帳號不符");
         }
@@ -35,7 +35,7 @@ public class PortalAuthService {
             if (users.findByEmail(email).isPresent()) {
                 throw new AppException(HttpStatus.CONFLICT, "Portal 身分與既有帳號不符");
             }
-            user = new User();
+            user = new Member();
             user.setStudentId(studentId);
             user.setEmail(email);
             user.setPassword(passwords.encode(AuthService.randomToken()));

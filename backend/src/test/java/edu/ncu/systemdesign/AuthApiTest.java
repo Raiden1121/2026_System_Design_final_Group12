@@ -3,8 +3,8 @@ package edu.ncu.systemdesign;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.ncu.systemdesign.auth.MailGateway;
-import edu.ncu.systemdesign.auth.User;
-import edu.ncu.systemdesign.auth.UserRepository;
+import edu.ncu.systemdesign.auth.Member;
+import edu.ncu.systemdesign.auth.MemberRepository;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,7 +72,7 @@ class AuthApiTest {
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
-    @Autowired UserRepository users;
+    @Autowired MemberRepository users;
     @MockitoBean MailGateway mail;
 
     @BeforeEach
@@ -174,7 +174,8 @@ class AuthApiTest {
         registeredAndVerified("profile@example.invalid", "345678901");
         String token = body(postJson("/api/auth/login", "{\"email\":\"profile@example.invalid\",\"password\":\"secret12\"}"))
                 .path("token").asText();
-        MockMultipartFile avatar = new MockMultipartFile("avatar", "avatar.png", "image/png", new byte[] {1, 2, 3, 4});
+        byte[] avatarBytes = ImageFixtures.png();
+        MockMultipartFile avatar = new MockMultipartFile("avatar", "avatar.png", "image/png", avatarBytes);
         MvcResult update = mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, "/api/auth/update")
                         .file(avatar).param("name", "新名字").param("department", "電機系")
                         .header("Authorization", "Bearer " + token))
@@ -182,7 +183,7 @@ class AuthApiTest {
         String path = body(update).path("avatar").asText();
         assertThat(path).startsWith("/uploads/");
         mvc.perform(get(path)).andExpect(status().isOk())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(new byte[] {1, 2, 3, 4}));
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(avatarBytes));
         mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.department").value("電機系"))
                 .andExpect(jsonPath("$.avatar").value(path));
@@ -200,7 +201,7 @@ class AuthApiTest {
         mvc.perform(get("/api/auth/users/999999")).andExpect(status().isNotFound());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
         postJson("/api/auth/forgot-password", "{\"email\":\"duplicate@example.invalid\"}");
-        User user = users.findByEmail("duplicate@example.invalid").orElseThrow();
+        Member user = users.findByEmail("duplicate@example.invalid").orElseThrow();
         user.setResetPasswordExpires(java.time.Instant.now().minusSeconds(1));
         users.saveAndFlush(user);
         var link = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -216,8 +217,9 @@ class AuthApiTest {
         String ownerToken = body(postJson("/api/auth/login",
                 "{\"email\":\"owner@example.invalid\",\"password\":\"secret12\"}"))
                 .path("token").asText();
+        byte[] sharedImage = ImageFixtures.png();
         String sharedPath = body(mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, "/api/auth/update")
-                        .file(new MockMultipartFile("avatar", "shared.png", "image/png", new byte[] {9, 8, 7}))
+                        .file(new MockMultipartFile("avatar", "shared.png", "image/png", sharedImage))
                         .header("Authorization", "Bearer " + ownerToken))
                 .andExpect(status().isOk()).andReturn()).path("avatar").asText();
 
@@ -234,11 +236,11 @@ class AuthApiTest {
                 "{\"email\":\"borrower@example.invalid\",\"password\":\"secret12\"}"))
                 .path("token").asText();
         mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, "/api/auth/update")
-                        .file(new MockMultipartFile("avatar", "new.png", "image/png", new byte[] {1, 2, 3}))
+                        .file(new MockMultipartFile("avatar", "new.png", "image/png", ImageFixtures.png()))
                         .header("Authorization", "Bearer " + borrowerToken))
                 .andExpect(status().isOk());
         mvc.perform(get(sharedPath)).andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
-                        .bytes(new byte[] {9, 8, 7}));
+                        .bytes(sharedImage));
     }
 }

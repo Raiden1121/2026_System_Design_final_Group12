@@ -24,7 +24,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
     @Query("select t from Transaction t join fetch t.product join fetch t.buyer join fetch t.seller where t.id = :id")
     Optional<Transaction> findLockedById(@Param("id") Integer id);
 
-    @Query("select coalesce(sum(p.carbonSaved), 0) from Product p where exists "
+    @Query("select coalesce(sum(p.carbonSaved), 0) from Item p where exists "
             + "(select t.id from Transaction t where t.product = p and t.status in ('confirmed', 'completed'))")
     Double sumConfirmedProductCarbon();
 

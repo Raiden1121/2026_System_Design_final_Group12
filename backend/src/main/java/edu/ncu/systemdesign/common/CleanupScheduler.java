@@ -5,7 +5,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.ncu.systemdesign.chat.MessageRepository;
 import edu.ncu.systemdesign.notification.NotificationRepository;
-import edu.ncu.systemdesign.product.ProductRepository;
+import edu.ncu.systemdesign.product.ItemImageRepository;
+import edu.ncu.systemdesign.product.ItemRepository;
 import edu.ncu.systemdesign.transaction.TransactionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,18 +29,21 @@ public class CleanupScheduler {
     private final MessageRepository messages;
     private final NotificationRepository notifications;
     private final TransactionRepository transactions;
-    private final ProductRepository products;
+    private final ItemRepository products;
+    private final ItemImageRepository itemImages;
     private final UploadStorage uploads;
     private final ObjectMapper json;
 
     public CleanupScheduler(Clock clock, MessageRepository messages, NotificationRepository notifications,
-            TransactionRepository transactions, ProductRepository products, UploadStorage uploads,
+            TransactionRepository transactions, ItemRepository products, ItemImageRepository itemImages,
+            UploadStorage uploads,
             ObjectMapper json) {
         this.clock = clock;
         this.messages = messages;
         this.notifications = notifications;
         this.transactions = transactions;
         this.products = products;
+        this.itemImages = itemImages;
         this.uploads = uploads;
         this.json = json;
     }
@@ -65,6 +69,7 @@ public class CleanupScheduler {
                     throw new IllegalArgumentException("Invalid product image list");
                 }
                 if (products.clearOldDeletedImages(id, thirtyDaysAgo, rawImages) == 1) {
+                    itemImages.deleteByItemId(id);
                     paths.addAll(imagePaths);
                     wipedProducts++;
                 }

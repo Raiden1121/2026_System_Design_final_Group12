@@ -1,6 +1,6 @@
 package edu.ncu.systemdesign.transaction;
 
-import edu.ncu.systemdesign.auth.User;
+import edu.ncu.systemdesign.auth.Member;
 import edu.ncu.systemdesign.product.ProductDtos;
 import edu.ncu.systemdesign.rating.RatingDtos;
 
@@ -12,7 +12,7 @@ public final class TransactionDtos {
 
     public record Request(Integer productId) {}
     public record UserView(int id, String name, String avatar) {
-        static UserView from(User user) {
+        static UserView from(Member user) {
             return new UserView(user.getId(), user.getName(), user.getAvatar());
         }
     }

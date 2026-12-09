@@ -2,13 +2,13 @@ package edu.ncu.systemdesign;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.ncu.systemdesign.auth.User;
-import edu.ncu.systemdesign.auth.UserRepository;
+import edu.ncu.systemdesign.auth.Member;
+import edu.ncu.systemdesign.auth.MemberRepository;
 import edu.ncu.systemdesign.common.JwtService;
 import edu.ncu.systemdesign.common.AppException;
 import edu.ncu.systemdesign.notification.NotificationRepository;
-import edu.ncu.systemdesign.product.Product;
-import edu.ncu.systemdesign.product.ProductRepository;
+import edu.ncu.systemdesign.product.Item;
+import edu.ncu.systemdesign.product.ItemRepository;
 import edu.ncu.systemdesign.rating.RatingRepository;
 import edu.ncu.systemdesign.transaction.TransactionRepository;
 import edu.ncu.systemdesign.transaction.TransactionService;
@@ -62,8 +62,8 @@ class TransactionRatingApiTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JwtService jwt;
-    @Autowired UserRepository users;
-    @Autowired ProductRepository products;
+    @Autowired MemberRepository users;
+    @Autowired ItemRepository products;
     @Autowired TransactionRepository transactions;
     @Autowired TransactionService transactionService;
     @Autowired RatingRepository ratings;
@@ -78,8 +78,8 @@ class TransactionRatingApiTest {
         users.deleteAll();
     }
 
-    private User user(String name) {
-        User user = new User();
+    private Member user(String name) {
+        Member user = new Member();
         user.setEmail(name + "@example.invalid");
         user.setStudentId(name);
         user.setName(name);
@@ -88,8 +88,8 @@ class TransactionRatingApiTest {
         return users.saveAndFlush(user);
     }
 
-    private Product product(User seller) {
-        Product product = new Product();
+    private Item product(Member seller) {
+        Item product = new Item();
         product.setSeller(seller);
         product.setTitle("測試課本");
         product.setPrice(200);
@@ -99,9 +99,9 @@ class TransactionRatingApiTest {
         return products.saveAndFlush(product);
     }
 
-    private String bearer(User user) { return "Bearer " + jwt.issue(user.getId()); }
+    private String bearer(Member user) { return "Bearer " + jwt.issue(user.getId()); }
 
-    private int request(User buyer, Product product) throws Exception {
+    private int request(Member buyer, Item product) throws Exception {
         String body = mvc.perform(post("/api/transactions").header("Authorization", bearer(buyer))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"productId\":" + product.getId() + "}"))
@@ -115,9 +115,9 @@ class TransactionRatingApiTest {
 
     @Test
     void purchaseConfirmAndBothRatingsCompleteOneDatabaseTransaction() throws Exception {
-        User seller = user("seller");
-        User buyer = user("buyer");
-        Product product = product(seller);
+        Member seller = user("seller");
+        Member buyer = user("buyer");
+        Item product = product(seller);
         mvc.perform(get("/api/transactions/carbon-stats"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalCarbonSaved").value(0.0));
         int id = request(buyer, product);
@@ -175,10 +175,10 @@ class TransactionRatingApiTest {
 
     @Test
     void confirmingOneOfTwoRequestsCannotSellTheSameProductTwice() throws Exception {
-        User seller = user("seller");
-        User first = user("first");
-        User second = user("second");
-        Product product = product(seller);
+        Member seller = user("seller");
+        Member first = user("first");
+        Member second = user("second");
+        Item product = product(seller);
         int firstId = request(first, product);
         int secondId = request(second, product);
         mvc.perform(patch("/api/transactions/{id}/confirm", firstId).header("Authorization", bearer(seller)))
@@ -195,10 +195,10 @@ class TransactionRatingApiTest {
 
     @Test
     void confirmedProductCannotBeRelistedForAnotherSale() throws Exception {
-        User seller = user("seller");
-        User first = user("first");
-        User second = user("second");
-        Product product = product(seller);
+        Member seller = user("seller");
+        Member first = user("first");
+        Member second = user("second");
+        Item product = product(seller);
         int firstId = request(first, product);
         int secondId = request(second, product);
         mvc.perform(patch("/api/transactions/{id}/confirm", firstId)
@@ -219,8 +219,8 @@ class TransactionRatingApiTest {
 
     @Test
     void concurrentConfirmationsSerializeOnTheProductRow() throws Exception {
-        User seller = user("seller");
-        Product product = product(seller);
+        Member seller = user("seller");
+        Item product = product(seller);
         int firstId = request(user("first"), product);
         int secondId = request(user("second"), product);
         var start = new CountDownLatch(1);
@@ -248,10 +248,10 @@ class TransactionRatingApiTest {
 
     @Test
     void requestsAndRatingsRejectDuplicatesInvalidScoresAndUnauthorizedUsers() throws Exception {
-        User seller = user("seller");
-        User buyer = user("buyer");
-        User stranger = user("stranger");
-        Product product = product(seller);
+        Member seller = user("seller");
+        Member buyer = user("buyer");
+        Member stranger = user("stranger");
+        Item product = product(seller);
         mvc.perform(post("/api/transactions").header("Authorization", bearer(seller))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"productId\":" + product.getId() + "}"))
@@ -308,10 +308,10 @@ class TransactionRatingApiTest {
 
     @Test
     void buyerAndSellerCanCancelPendingRequestsWithoutChangingProductAvailability() throws Exception {
-        User seller = user("seller");
-        User buyer = user("buyer");
-        User stranger = user("stranger");
-        Product product = product(seller);
+        Member seller = user("seller");
+        Member buyer = user("buyer");
+        Member stranger = user("stranger");
+        Item product = product(seller);
         int buyerCancelled = request(buyer, product);
         mvc.perform(patch("/api/transactions/{id}/cancel", buyerCancelled)
                         .header("Authorization", bearer(stranger))).andExpect(status().isForbidden());
@@ -330,9 +330,9 @@ class TransactionRatingApiTest {
 
     @Test
     void notificationRoutesApplyOwnershipAndReadDeleteOperations() throws Exception {
-        User seller = user("seller");
-        User buyer = user("buyer");
-        Product product = product(seller);
+        Member seller = user("seller");
+        Member buyer = user("buyer");
+        Item product = product(seller);
         int transactionId = request(buyer, product);
         String body = mvc.perform(get("/api/notifications").header("Authorization", bearer(seller)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();

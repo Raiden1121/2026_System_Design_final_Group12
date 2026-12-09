@@ -2,13 +2,13 @@ package edu.ncu.systemdesign;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.ncu.systemdesign.auth.User;
-import edu.ncu.systemdesign.auth.UserRepository;
+import edu.ncu.systemdesign.auth.Member;
+import edu.ncu.systemdesign.auth.MemberRepository;
 import edu.ncu.systemdesign.common.JwtService;
 import edu.ncu.systemdesign.favorite.FavoriteRepository;
 import edu.ncu.systemdesign.notification.NotificationRepository;
-import edu.ncu.systemdesign.product.Product;
-import edu.ncu.systemdesign.product.ProductRepository;
+import edu.ncu.systemdesign.product.Item;
+import edu.ncu.systemdesign.product.ItemRepository;
 import edu.ncu.systemdesign.report.ReportRepository;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.AfterAll;
@@ -54,8 +54,8 @@ class FavoriteReportApiTest {
     @Autowired MockMvc mvc;
     @Autowired JwtService jwt;
     @Autowired ObjectMapper json;
-    @Autowired UserRepository users;
-    @Autowired ProductRepository products;
+    @Autowired MemberRepository users;
+    @Autowired ItemRepository products;
     @Autowired FavoriteRepository favorites;
     @Autowired ReportRepository reports;
     @Autowired NotificationRepository notifications;
@@ -69,8 +69,8 @@ class FavoriteReportApiTest {
         users.deleteAll();
     }
 
-    private User user(String email) {
-        User user = new User();
+    private Member user(String email) {
+        Member user = new Member();
         user.setEmail(email);
         user.setName(email.startsWith("seller") ? "賣家" : "買家");
         user.setStudentId(email);
@@ -80,8 +80,8 @@ class FavoriteReportApiTest {
         return users.saveAndFlush(user);
     }
 
-    private Product product(User seller) {
-        Product product = new Product();
+    private Item product(Member seller) {
+        Item product = new Item();
         product.setSeller(seller);
         product.setTitle("二手書");
         product.setPrice(100);
@@ -90,12 +90,12 @@ class FavoriteReportApiTest {
         return products.saveAndFlush(product);
     }
 
-    private String bearer(User user) { return "Bearer " + jwt.issue(user.getId()); }
+    private String bearer(Member user) { return "Bearer " + jwt.issue(user.getId()); }
 
     @Test
     void favoriteRoutesUseDatabaseAndRejectDuplicateOrOwnProduct() throws Exception {
-        User seller = user("seller@example.invalid");
-        User buyer = user("buyer@example.invalid");
+        Member seller = user("seller@example.invalid");
+        Member buyer = user("buyer@example.invalid");
         int productId = product(seller).getId();
         mvc.perform(get("/api/favorites").header("Authorization", bearer(buyer)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
@@ -124,9 +124,9 @@ class FavoriteReportApiTest {
 
     @Test
     void unavailableProductsCannotBeFavorited() throws Exception {
-        User seller = user("seller@example.invalid");
-        User buyer = user("buyer@example.invalid");
-        Product deleted = product(seller);
+        Member seller = user("seller@example.invalid");
+        Member buyer = user("buyer@example.invalid");
+        Item deleted = product(seller);
         deleted.setDeleted(true);
         products.saveAndFlush(deleted);
         mvc.perform(post("/api/favorites/{id}", deleted.getId()).header("Authorization", bearer(buyer)))
@@ -137,8 +137,8 @@ class FavoriteReportApiTest {
 
     @Test
     void deletedFavoriteRemainsRemovableWithoutExposingProductDetail() throws Exception {
-        User seller = user("seller@example.invalid");
-        User buyer = user("buyer@example.invalid");
+        Member seller = user("seller@example.invalid");
+        Member buyer = user("buyer@example.invalid");
         int productId = product(seller).getId();
         mvc.perform(post("/api/favorites/{id}", productId).header("Authorization", bearer(buyer)))
                 .andExpect(status().isCreated());
@@ -154,8 +154,8 @@ class FavoriteReportApiTest {
 
     @Test
     void reportingOtherUsersProductPersistsReportAndSellerNotification() throws Exception {
-        User seller = user("seller@example.invalid");
-        User buyer = user("buyer@example.invalid");
+        Member seller = user("seller@example.invalid");
+        Member buyer = user("buyer@example.invalid");
         int productId = product(seller).getId();
         String payload = json.writeValueAsString(java.util.Map.of("productId", productId, "reason", "內容不符"));
         mvc.perform(post("/api/reports").header("Authorization", bearer(seller))

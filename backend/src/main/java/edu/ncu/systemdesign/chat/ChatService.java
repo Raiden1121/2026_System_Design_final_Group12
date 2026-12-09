@@ -2,15 +2,15 @@ package edu.ncu.systemdesign.chat;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.ncu.systemdesign.auth.User;
-import edu.ncu.systemdesign.auth.UserRepository;
+import edu.ncu.systemdesign.auth.Member;
+import edu.ncu.systemdesign.auth.MemberRepository;
 import edu.ncu.systemdesign.common.AppException;
 import edu.ncu.systemdesign.common.UploadStorage;
 import edu.ncu.systemdesign.notification.Notification;
 import edu.ncu.systemdesign.notification.NotificationRepository;
 import edu.ncu.systemdesign.notification.NotificationService;
-import edu.ncu.systemdesign.product.Product;
-import edu.ncu.systemdesign.product.ProductRepository;
+import edu.ncu.systemdesign.product.Item;
+import edu.ncu.systemdesign.product.ItemRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -29,15 +29,15 @@ public class ChatService {
     private static final Logger LOG = LoggerFactory.getLogger(ChatService.class);
     private final ChatRepository chats;
     private final MessageRepository messages;
-    private final UserRepository users;
-    private final ProductRepository products;
+    private final MemberRepository users;
+    private final ItemRepository products;
     private final NotificationRepository notices;
     private final NotificationService notifications;
     private final UploadStorage uploads;
     private final ObjectMapper json;
 
-    public ChatService(ChatRepository chats, MessageRepository messages, UserRepository users,
-            ProductRepository products, NotificationRepository notices, NotificationService notifications,
+    public ChatService(ChatRepository chats, MessageRepository messages, MemberRepository users,
+            ItemRepository products, NotificationRepository notices, NotificationService notifications,
             UploadStorage uploads, ObjectMapper json) {
         this.chats = chats;
         this.messages = messages;
@@ -52,7 +52,7 @@ public class ChatService {
     @Transactional(readOnly = true)
     public List<ChatDtos.Summary> list(int userId) {
         return chats.findForUser(userId).stream().map(chat -> {
-            User partner = chat.getParticipants().stream().filter(user -> !user.getId().equals(userId))
+            Member partner = chat.getParticipants().stream().filter(user -> !user.getId().equals(userId))
                     .findFirst().orElse(null);
             Message last = messages.findTopByChatIdOrderByCreatedAtDescIdDesc(chat.getId()).orElse(null);
             String preview = last == null ? "" : listPreview(last);
@@ -79,12 +79,12 @@ public class ChatService {
         if (targetId == userId) throw new AppException(HttpStatus.BAD_REQUEST, "不能與自己開始對話");
 
         // Lock both users in stable order so simultaneous initiations cannot create duplicate chats.
-        User lower = users.findLockedById(Math.min(userId, targetId))
+        Member lower = users.findLockedById(Math.min(userId, targetId))
                 .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "找不到用戶"));
-        User higher = users.findLockedById(Math.max(userId, targetId))
+        Member higher = users.findLockedById(Math.max(userId, targetId))
                 .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "找不到用戶"));
-        User actor = lower.getId().equals(userId) ? lower : higher;
-        User target = lower.getId().equals(targetId) ? lower : higher;
+        Member actor = lower.getId().equals(userId) ? lower : higher;
+        Member target = lower.getId().equals(targetId) ? lower : higher;
         Chat existing = chats.findBetween(userId, targetId).orElse(null);
         if (existing != null) return new ChatDtos.Initiation(view(existing), false);
 
@@ -102,15 +102,15 @@ public class ChatService {
         if (trimmed == null && !hasImage && productId == null) {
             throw new AppException(HttpStatus.BAD_REQUEST, "請提供訊息、圖片或商品");
         }
-        Product product = null;
+        Item product = null;
         if (productId != null) {
             product = products.findById(productId)
                     .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "找不到商品"));
             if (product.isDeleted()) throw new AppException(HttpStatus.NOT_FOUND, "找不到商品");
         }
-        User sender = chat.getParticipants().stream().filter(user -> user.getId().equals(userId))
+        Member sender = chat.getParticipants().stream().filter(user -> user.getId().equals(userId))
                 .findFirst().orElseThrow();
-        User recipient = chat.getParticipants().stream().filter(user -> !user.getId().equals(userId))
+        Member recipient = chat.getParticipants().stream().filter(user -> !user.getId().equals(userId))
                 .findFirst().orElse(null);
 
         String imagePath = hasImage ? uploads.save(image) : null;
@@ -168,7 +168,7 @@ public class ChatService {
         return false;
     }
 
-    private static String preview(String content, String image, Product product) {
+    private static String preview(String content, String image, Item product) {
         if (product != null) return "📦 分享了商品";
         if (image != null) return "📷 傳送了圖片";
         if (content != null && !content.isBlank()) return content.length() > 30 ? content.substring(0, 30) : content;
@@ -203,7 +203,7 @@ public class ChatService {
 
     private static ChatDtos.ChatView view(Chat chat) {
         return new ChatDtos.ChatView(chat.getId(), chat.getParticipants().stream()
-                .sorted(Comparator.comparing(User::getId)).map(ChatDtos.UserView::from).toList(),
+                .sorted(Comparator.comparing(Member::getId)).map(ChatDtos.UserView::from).toList(),
                 chat.getCreatedAt(), chat.getUpdatedAt());
     }
 }

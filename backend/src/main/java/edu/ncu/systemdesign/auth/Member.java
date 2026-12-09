@@ -1,6 +1,7 @@
 package edu.ncu.systemdesign.auth;
 
 import edu.ncu.systemdesign.common.persistence.UpdatedEntity;
+import edu.ncu.systemdesign.product.Item;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -9,7 +10,7 @@ import java.time.Instant;
 
 @Entity
 @Table(name = "users")
-public class User extends UpdatedEntity {
+public class Member extends UpdatedEntity {
     @Column(nullable = false, unique = true, columnDefinition = "text")
     private String email;
     @Column(nullable = false, columnDefinition = "text")
@@ -35,6 +36,16 @@ public class User extends UpdatedEntity {
     @Column(name = "verification_token", columnDefinition = "text")
     private String verificationToken;
 
+    public boolean submitListing(Item item) {
+        if (item == null) return false;
+        item.setSeller(this);
+        return true;
+    }
+
+    public SellerSummary getSellerSummary() {
+        return new SellerSummary(name, department, avatar);
+    }
+
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
     public String getPassword() { return password; }
@@ -59,4 +70,6 @@ public class User extends UpdatedEntity {
     public void setVerified(boolean verified) { this.verified = verified; }
     public String getVerificationToken() { return verificationToken; }
     public void setVerificationToken(String value) { this.verificationToken = value; }
+
+    public record SellerSummary(String name, String department, String avatar) {}
 }

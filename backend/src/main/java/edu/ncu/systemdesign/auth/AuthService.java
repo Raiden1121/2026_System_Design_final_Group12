@@ -23,14 +23,14 @@ import java.util.HexFormat;
 public class AuthService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String RESET_SENT = "如果信箱存在，密碼重設連結已寄出。";
-    private final UserRepository users;
+    private final MemberRepository users;
     private final PasswordEncoder passwords;
     private final JwtService jwt;
     private final MailGateway mail;
     private final UploadStorage uploads;
     private final String frontendUrl;
 
-    public AuthService(UserRepository users, PasswordEncoder passwords, JwtService jwt,
+    public AuthService(MemberRepository users, PasswordEncoder passwords, JwtService jwt,
             MailGateway mail, UploadStorage uploads, @Value("${app.frontend-url}") String frontendUrl) {
         this.users = users;
         this.passwords = passwords;
@@ -56,7 +56,7 @@ public class AuthService {
         }
         mail.ensureReady();
         String rawToken = randomToken();
-        User user = new User();
+        Member user = new Member();
         user.setEmail(email);
         user.setPassword(passwords.encode(request.password()));
         user.setName(request.name().trim());
@@ -77,7 +77,7 @@ public class AuthService {
         if (blank(request.email()) || blank(request.password())) {
             throw new AppException(HttpStatus.BAD_REQUEST, "請提供帳號與密碼");
         }
-        User user = users.findByEmail(normalizeEmail(request.email()))
+        Member user = users.findByEmail(normalizeEmail(request.email()))
                 .or(() -> users.findByStudentId(request.email().trim()))
                 .orElseThrow(() -> new AppException(HttpStatus.BAD_REQUEST, "User not found"));
         if (!passwords.matches(request.password(), user.getPassword())) {
@@ -92,7 +92,7 @@ public class AuthService {
     @Transactional
     public AuthDtos.Message verify(AuthDtos.Token request) {
         if (blank(request.token())) throw new AppException(HttpStatus.BAD_REQUEST, "無效的驗證連結");
-        User user = users.findByVerificationTokenAndVerifiedFalse(hash(request.token()))
+        Member user = users.findByVerificationTokenAndVerifiedFalse(hash(request.token()))
                 .orElseThrow(() -> new AppException(HttpStatus.BAD_REQUEST, "驗證連結無效或帳號已驗證"));
         user.setVerified(true);
         user.setVerificationToken(null);
@@ -121,7 +121,7 @@ public class AuthService {
         if (request.newPassword().length() < 6) {
             throw new AppException(HttpStatus.BAD_REQUEST, "密碼長度必須至少為 6 個字元");
         }
-        User user = users.findByResetPasswordTokenAndResetPasswordExpiresAfter(hash(request.token()), Instant.now())
+        Member user = users.findByResetPasswordTokenAndResetPasswordExpiresAfter(hash(request.token()), Instant.now())
                 .orElseThrow(() -> new AppException(HttpStatus.BAD_REQUEST, "重設連結無效或已過期"));
         user.setPassword(passwords.encode(request.newPassword()));
         user.setResetPasswordToken(null);
@@ -144,7 +144,7 @@ public class AuthService {
     @Transactional
     public AuthDtos.UserView update(int id, String name, String department, String phone,
             String gender, MultipartFile avatar) {
-        User user = users.findById(id)
+        Member user = users.findById(id)
                 .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "User not found"));
         if (name != null) {
             if (name.isBlank()) throw new AppException(HttpStatus.BAD_REQUEST, "姓名不可為空");

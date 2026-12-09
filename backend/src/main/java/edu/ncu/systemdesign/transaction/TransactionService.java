@@ -1,11 +1,11 @@
 package edu.ncu.systemdesign.transaction;
 
-import edu.ncu.systemdesign.auth.User;
-import edu.ncu.systemdesign.auth.UserRepository;
+import edu.ncu.systemdesign.auth.Member;
+import edu.ncu.systemdesign.auth.MemberRepository;
 import edu.ncu.systemdesign.common.AppException;
 import edu.ncu.systemdesign.notification.NotificationService;
-import edu.ncu.systemdesign.product.Product;
-import edu.ncu.systemdesign.product.ProductRepository;
+import edu.ncu.systemdesign.product.Item;
+import edu.ncu.systemdesign.product.ItemRepository;
 import edu.ncu.systemdesign.product.ProductService;
 import edu.ncu.systemdesign.rating.RatingDtos;
 import edu.ncu.systemdesign.rating.RatingRepository;
@@ -21,14 +21,14 @@ import java.util.Set;
 @Service
 public class TransactionService {
     private final TransactionRepository transactions;
-    private final ProductRepository products;
+    private final ItemRepository products;
     private final ProductService productService;
-    private final UserRepository users;
+    private final MemberRepository users;
     private final RatingRepository ratings;
     private final NotificationService notifications;
 
-    public TransactionService(TransactionRepository transactions, ProductRepository products,
-            ProductService productService, UserRepository users, RatingRepository ratings,
+    public TransactionService(TransactionRepository transactions, ItemRepository products,
+            ProductService productService, MemberRepository users, RatingRepository ratings,
             NotificationService notifications) {
         this.transactions = transactions;
         this.products = products;
@@ -43,7 +43,7 @@ public class TransactionService {
         if (request == null || request.productId() == null) {
             throw new AppException(HttpStatus.BAD_REQUEST, "請提供商品 ID");
         }
-        Product product = products.findLockedById(request.productId())
+        Item product = products.findLockedById(request.productId())
                 .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "找不到商品"));
         if (product.isDeleted() || !"active".equals(product.getStatus())) {
             throw new AppException(HttpStatus.BAD_REQUEST, "商品已售出或下架");
@@ -58,7 +58,7 @@ public class TransactionService {
                 product.getId(), buyerId, List.of("pending")).isEmpty()) {
             throw new AppException(HttpStatus.BAD_REQUEST, "您已對此商品發送購買請求");
         }
-        User buyer = users.findById(buyerId)
+        Member buyer = users.findById(buyerId)
                 .orElseThrow(() -> new AppException(HttpStatus.UNAUTHORIZED, "需要登入"));
         Transaction transaction = new Transaction();
         transaction.setProduct(product);
@@ -75,7 +75,7 @@ public class TransactionService {
     public TransactionDtos.TransactionView confirm(int sellerId, int id) {
         int productId = transactions.findProductIdById(id)
                 .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "找不到交易記錄"));
-        Product product = products.findLockedById(productId)
+        Item product = products.findLockedById(productId)
                 .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "找不到商品"));
         Transaction transaction = locked(id);
         if (!transaction.getSeller().getId().equals(sellerId)) {

@@ -279,6 +279,7 @@ const PostPage = ({ setCurrentPage }) => {
             });
 
             if (response.ok) {
+                const publishedItem = await response.json();
                 showToast('success', t('post.success', { defaultValue: '發布成功！' }));
                 setTitle('');
                 setCategory('3C');
@@ -291,7 +292,9 @@ const PostPage = ({ setCurrentPage }) => {
                 setPreviews([]);
                 setErrors({});
                 setTimeout(() => {
-                    if (setCurrentPage) setCurrentPage('home');
+                    if (!setCurrentPage) return;
+                    const itemId = Number(publishedItem?.id);
+                    setCurrentPage(Number.isInteger(itemId) && itemId > 0 ? `product-${itemId}` : 'home');
                 }, 1500);
             } else {
                 const err = await response.json();

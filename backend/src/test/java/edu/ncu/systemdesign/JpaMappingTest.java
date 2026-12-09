@@ -1,7 +1,7 @@
 package edu.ncu.systemdesign;
 
-import edu.ncu.systemdesign.auth.User;
-import edu.ncu.systemdesign.auth.UserRepository;
+import edu.ncu.systemdesign.auth.Member;
+import edu.ncu.systemdesign.auth.MemberRepository;
 import edu.ncu.systemdesign.chat.Chat;
 import edu.ncu.systemdesign.chat.ChatRepository;
 import edu.ncu.systemdesign.chat.Message;
@@ -10,8 +10,10 @@ import edu.ncu.systemdesign.favorite.Favorite;
 import edu.ncu.systemdesign.favorite.FavoriteRepository;
 import edu.ncu.systemdesign.notification.Notification;
 import edu.ncu.systemdesign.notification.NotificationRepository;
-import edu.ncu.systemdesign.product.Product;
-import edu.ncu.systemdesign.product.ProductRepository;
+import edu.ncu.systemdesign.product.Item;
+import edu.ncu.systemdesign.product.ItemImage;
+import edu.ncu.systemdesign.product.ItemImageRepository;
+import edu.ncu.systemdesign.product.ItemRepository;
 import edu.ncu.systemdesign.rating.Rating;
 import edu.ncu.systemdesign.rating.RatingRepository;
 import edu.ncu.systemdesign.report.Report;
@@ -55,8 +57,9 @@ class JpaMappingTest {
         POSTGRES.close();
     }
 
-    @Autowired UserRepository users;
-    @Autowired ProductRepository products;
+    @Autowired MemberRepository users;
+    @Autowired ItemRepository products;
+    @Autowired ItemImageRepository itemImages;
     @Autowired ChatRepository chats;
     @Autowired MessageRepository messages;
     @Autowired NotificationRepository notifications;
@@ -67,26 +70,29 @@ class JpaMappingTest {
 
     @Test
     @Transactional
-    void persistsAllNineModelsAndTheirLinks() {
-        User seller = new User();
+    void persistsAllTenModelsAndTheirLinks() {
+        Member seller = new Member();
         seller.setEmail("seller@example.invalid");
         seller.setPassword("!disabled!");
         seller.setName("Seller");
         seller = users.saveAndFlush(seller);
 
-        User buyer = new User();
+        Member buyer = new Member();
         buyer.setEmail("buyer@example.invalid");
         buyer.setPassword("!disabled!");
         buyer.setName("Buyer");
         buyer = users.saveAndFlush(buyer);
 
-        Product product = new Product();
+        Item product = new Item();
         product.setTitle("Book");
         product.setPrice(250);
         product.setDescription("Demo");
-        product.setImages("[]");
+        product.setImages("[\"/uploads/class.png\"]");
         product.setCategory("Textbooks");
         product.setSeller(seller);
+        ItemImage image = new ItemImage();
+        image.storeImage("/uploads/class.png", "image/png", 0);
+        product.addImage(image);
         product = products.saveAndFlush(product);
 
         Chat chat = new Chat();
@@ -135,6 +141,11 @@ class JpaMappingTest {
         rating = ratings.saveAndFlush(rating);
 
         assertThat(products.findById(product.getId()).orElseThrow().getSeller().getId()).isEqualTo(seller.getId());
+        assertThat(itemImages.findByItem_IdOrderByDisplayOrderAsc(product.getId()))
+                .singleElement().satisfies(saved -> {
+                    assertThat(saved.getFilePath()).isEqualTo("/uploads/class.png");
+                    assertThat(saved.getDisplayOrder()).isZero();
+                });
         assertThat(chats.findById(chat.getId()).orElseThrow().getParticipants()).hasSize(2);
         assertThat(chats.findById(chat.getId()).orElseThrow().getDeletedBy()).contains(buyer);
         assertThat(messages.findById(message.getId()).orElseThrow().getProduct().getId()).isEqualTo(product.getId());

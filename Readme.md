@@ -12,13 +12,6 @@ PORTAL_REDIRECT_URI=https://linseed-darkish-semifinal.ngrok-free.dev/api/auth/po
 APP_CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,https://linseed-darkish-semifinal.ngrok-free.dev
 ```
 
-在中央大學 Portal 的 OAuth 應用設定中，填入以下兩個**不同**的網址，儲存後再測登入：
-
-```text
-Single Sign On URL: https://linseed-darkish-semifinal.ngrok-free.dev/api/auth/portal
-Return To Address: https://linseed-darkish-semifinal.ngrok-free.dev/api/auth/portal/callback
-```
-
 `Return To Address` 必須和 `.env` 的 `PORTAL_REDIRECT_URI` 完全一致。這一步需在你的 Portal 管理頁完成；只改本機 `.env` 無法更新 Portal 網站上的設定。
 
 每次開站先啟動 Docker Desktop。終端機 1 執行：

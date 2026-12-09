@@ -9,17 +9,17 @@ import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Optional;
 
-public interface UserRepository extends JpaRepository<User, Integer> {
-    Optional<User> findByEmail(String email);
-    Optional<User> findByStudentId(String studentId);
+public interface MemberRepository extends JpaRepository<Member, Integer> {
+    Optional<Member> findByEmail(String email);
+    Optional<Member> findByStudentId(String studentId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select u from User u where u.id = :id")
-    Optional<User> findLockedById(@Param("id") Integer id);
+    @Query("select u from Member u where u.id = :id")
+    Optional<Member> findLockedById(@Param("id") Integer id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<User> findByVerificationTokenAndVerifiedFalse(String token);
+    Optional<Member> findByVerificationTokenAndVerifiedFalse(String token);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<User> findByResetPasswordTokenAndResetPasswordExpiresAfter(String token, Instant now);
+    Optional<Member> findByResetPasswordTokenAndResetPasswordExpiresAfter(String token, Instant now);
 }

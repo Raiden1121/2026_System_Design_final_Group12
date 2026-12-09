@@ -4,7 +4,7 @@ import edu.ncu.systemdesign.common.AppException;
 import edu.ncu.systemdesign.common.CurrentUser;
 import edu.ncu.systemdesign.common.JwtService;
 import edu.ncu.systemdesign.common.UploadStorage;
-import edu.ncu.systemdesign.auth.UserRepository;
+import edu.ncu.systemdesign.auth.MemberRepository;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -78,7 +78,7 @@ class CommonInfrastructureTest {
     @Autowired MockMvc mvc;
     @Autowired JwtService jwtService;
     @Autowired UploadStorage uploads;
-    @Autowired UserRepository users;
+    @Autowired MemberRepository users;
 
     @Test
     void bearerTokenExposesUserIdAndRejectsMissingOrInvalidTokens() throws Exception {
@@ -109,9 +109,10 @@ class CommonInfrastructureTest {
 
     @Test
     void uploadedImageIsReadableAtTheExistingPublicPath() throws Exception {
-        String path = uploads.save(new MockMultipartFile("image", "picture.png", "image/png", new byte[] {1, 2, 3}));
+        byte[] image = ImageFixtures.png();
+        String path = uploads.save(new MockMultipartFile("image", "picture.png", "image/png", image));
         mvc.perform(get(path)).andExpect(status().isOk())
-                .andExpect(content().bytes(new byte[] {1, 2, 3}));
+                .andExpect(content().bytes(image));
     }
 
     @Test

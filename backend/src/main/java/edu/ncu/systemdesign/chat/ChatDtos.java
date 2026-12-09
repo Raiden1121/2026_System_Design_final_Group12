@@ -1,7 +1,7 @@
 package edu.ncu.systemdesign.chat;
 
-import edu.ncu.systemdesign.auth.User;
-import edu.ncu.systemdesign.product.Product;
+import edu.ncu.systemdesign.auth.Member;
+import edu.ncu.systemdesign.product.Item;
 
 import java.time.Instant;
 import java.util.List;
@@ -11,7 +11,7 @@ public final class ChatDtos {
 
     public record InitiateRequest(Integer targetUserId) {}
     public record UserView(int id, String name, String avatar) {
-        static UserView from(User user) {
+        static UserView from(Member user) {
             return new UserView(user.getId(), user.getName(), user.getAvatar());
         }
     }
@@ -20,7 +20,7 @@ public final class ChatDtos {
     public record Summary(int id, int partnerId, String name, String avatar, String department,
             String lastMsg, Instant time, long unread) {}
     public record ProductView(int id, String title, int price, String images, String status) {
-        static ProductView from(Product product) {
+        static ProductView from(Item product) {
             return new ProductView(product.getId(), product.getTitle(), product.getPrice(),
                     product.getImages(), product.getStatus());
         }

@@ -1,6 +1,6 @@
 package edu.ncu.systemdesign.rating;
 
-import edu.ncu.systemdesign.auth.User;
+import edu.ncu.systemdesign.auth.Member;
 import edu.ncu.systemdesign.common.AppException;
 import edu.ncu.systemdesign.transaction.Transaction;
 import edu.ncu.systemdesign.transaction.TransactionRepository;
@@ -39,9 +39,9 @@ public class RatingService {
         if (ratings.findByTransactionIdAndRaterId(transaction.getId(), raterId).isPresent()) {
             throw new AppException(HttpStatus.BAD_REQUEST, "您已評價過此交易");
         }
-        User rater = transaction.getBuyer().getId().equals(raterId)
+        Member rater = transaction.getBuyer().getId().equals(raterId)
                 ? transaction.getBuyer() : transaction.getSeller();
-        User rated = rater == transaction.getBuyer() ? transaction.getSeller() : transaction.getBuyer();
+        Member rated = rater == transaction.getBuyer() ? transaction.getSeller() : transaction.getBuyer();
         Rating rating = new Rating();
         rating.setTransaction(transaction);
         rating.setRater(rater);

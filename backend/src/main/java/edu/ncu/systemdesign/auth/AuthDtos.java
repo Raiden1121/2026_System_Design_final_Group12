@@ -12,7 +12,7 @@ public final class AuthDtos {
     public record Message(String message) {}
     public record UserView(int id, String name, String email, String department, String avatar,
             String studentId, String phone, String gender) {
-        public static UserView from(User user) {
+        public static UserView from(Member user) {
             return new UserView(user.getId(), user.getName(), user.getEmail(), user.getDepartment(),
                     user.getAvatar(), user.getStudentId(), user.getPhone(), user.getGender());
         }
@@ -20,7 +20,7 @@ public final class AuthDtos {
     public record LoginResult(String token, UserView user) {}
     public record PublicUserView(int id, String name, String department, String avatar,
             double rating, int reviewCount) {
-        public static PublicUserView from(User user) {
+        public static PublicUserView from(Member user) {
             return new PublicUserView(user.getId(), user.getName(), user.getDepartment(), user.getAvatar(), 4.8, 12);
         }
     }

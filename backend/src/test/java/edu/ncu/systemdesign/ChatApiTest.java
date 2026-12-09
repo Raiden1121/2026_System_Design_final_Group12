@@ -2,14 +2,14 @@ package edu.ncu.systemdesign;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.ncu.systemdesign.auth.User;
-import edu.ncu.systemdesign.auth.UserRepository;
+import edu.ncu.systemdesign.auth.Member;
+import edu.ncu.systemdesign.auth.MemberRepository;
 import edu.ncu.systemdesign.chat.ChatRepository;
 import edu.ncu.systemdesign.chat.MessageRepository;
 import edu.ncu.systemdesign.common.JwtService;
 import edu.ncu.systemdesign.notification.NotificationRepository;
-import edu.ncu.systemdesign.product.Product;
-import edu.ncu.systemdesign.product.ProductRepository;
+import edu.ncu.systemdesign.product.Item;
+import edu.ncu.systemdesign.product.ItemRepository;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,8 +65,8 @@ class ChatApiTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JwtService jwt;
-    @Autowired UserRepository users;
-    @Autowired ProductRepository products;
+    @Autowired MemberRepository users;
+    @Autowired ItemRepository products;
     @Autowired ChatRepository chats;
     @Autowired MessageRepository messages;
     @Autowired NotificationRepository notifications;
@@ -79,8 +79,8 @@ class ChatApiTest {
         users.deleteAll();
     }
 
-    private User user(String name) {
-        User user = new User();
+    private Member user(String name) {
+        Member user = new Member();
         user.setEmail(name + "@example.invalid");
         user.setStudentId(name);
         user.setName(name);
@@ -89,8 +89,8 @@ class ChatApiTest {
         return users.saveAndFlush(user);
     }
 
-    private Product product(User seller) {
-        Product product = new Product();
+    private Item product(Member seller) {
+        Item product = new Item();
         product.setSeller(seller);
         product.setTitle("測試書籍");
         product.setPrice(120);
@@ -99,13 +99,13 @@ class ChatApiTest {
         return products.saveAndFlush(product);
     }
 
-    private String bearer(User user) { return "Bearer " + jwt.issue(user.getId()); }
+    private String bearer(Member user) { return "Bearer " + jwt.issue(user.getId()); }
 
     private JsonNode body(org.springframework.test.web.servlet.MvcResult result) throws Exception {
         return json.readTree(result.getResponse().getContentAsString());
     }
 
-    private int initiate(User actor, User target) throws Exception {
+    private int initiate(Member actor, Member target) throws Exception {
         JsonNode result = body(mvc.perform(post("/api/chat/initiate")
                         .header("Authorization", bearer(actor)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"targetUserId\":" + target.getId() + "}"))
@@ -117,8 +117,8 @@ class ChatApiTest {
 
     @Test
     void initiateReusesConversationAndRejectsInvalidTargets() throws Exception {
-        User buyer = user("buyer");
-        User seller = user("seller");
+        Member buyer = user("buyer");
+        Member seller = user("seller");
         mvc.perform(post("/api/chat/initiate").header("Authorization", bearer(buyer))
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
@@ -142,16 +142,16 @@ class ChatApiTest {
 
     @Test
     void textImageAndProductMessagesAppearWithUnreadAndOneNotice() throws Exception {
-        User buyer = user("buyer");
-        User seller = user("seller");
-        Product product = product(seller);
+        Member buyer = user("buyer");
+        Member seller = user("seller");
+        Item product = product(seller);
         int chatId = initiate(buyer, seller);
         mvc.perform(multipart("/api/chat/{id}/messages", chatId)
                         .param("content", "  您好  ").header("Authorization", bearer(buyer)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.content").value("您好"))
                 .andExpect(jsonPath("$.sender.name").value("buyer"));
         JsonNode image = body(mvc.perform(multipart("/api/chat/{id}/messages", chatId)
-                        .file(new MockMultipartFile("image", "chat.png", "image/png", new byte[] {1, 2, 3}))
+                        .file(new MockMultipartFile("image", "chat.png", "image/png", ImageFixtures.png()))
                         .header("Authorization", bearer(buyer)))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.image").isNotEmpty())
                 .andReturn());
@@ -177,9 +177,9 @@ class ChatApiTest {
 
     @Test
     void nonparticipantCannotReadSendMarkReadOrDeleteAndDeleteRemovesMessages() throws Exception {
-        User buyer = user("buyer");
-        User seller = user("seller");
-        User stranger = user("stranger");
+        Member buyer = user("buyer");
+        Member seller = user("seller");
+        Member stranger = user("stranger");
         int id = initiate(buyer, seller);
         mvc.perform(multipart("/api/chat/{id}/messages", id).param("content", "   ")
                         .header("Authorization", bearer(buyer))).andExpect(status().isBadRequest());
@@ -197,7 +197,7 @@ class ChatApiTest {
         mvc.perform(multipart("/api/chat/{id}/messages", id).param("content", "測試刪除")
                         .header("Authorization", bearer(buyer))).andExpect(status().isCreated());
         JsonNode uploaded = body(mvc.perform(multipart("/api/chat/{id}/messages", id)
-                        .file(new MockMultipartFile("image", "delete.png", "image/png", new byte[] {1, 2, 3}))
+                        .file(new MockMultipartFile("image", "delete.png", "image/png", ImageFixtures.png()))
                         .header("Authorization", bearer(buyer)))
                 .andExpect(status().isCreated()).andReturn());
         Path imageFile = UPLOADS.resolve(uploaded.path("image").asText().substring("/uploads/".length()));
@@ -211,9 +211,9 @@ class ChatApiTest {
 
     @Test
     void messageNoticePrioritizesSharedProductThenImageOverText() throws Exception {
-        User buyer = user("buyer");
-        User seller = user("seller");
-        Product product = product(seller);
+        Member buyer = user("buyer");
+        Member seller = user("seller");
+        Item product = product(seller);
         int id = initiate(buyer, seller);
         mvc.perform(multipart("/api/chat/{id}/messages", id)
                         .param("content", "請看這個商品")
@@ -224,7 +224,7 @@ class ChatApiTest {
         first.setRead(true);
         notifications.saveAndFlush(first);
         mvc.perform(multipart("/api/chat/{id}/messages", id)
-                        .file(new MockMultipartFile("image", "chat.png", "image/png", new byte[] {1, 2, 3}))
+                        .file(new MockMultipartFile("image", "chat.png", "image/png", ImageFixtures.png()))
                         .param("content", "請看照片")
                         .header("Authorization", bearer(buyer))).andExpect(status().isCreated());
         assertThat(notifications.findByUserIdOrderByCreatedAtDesc(seller.getId()).get(0).getContent())

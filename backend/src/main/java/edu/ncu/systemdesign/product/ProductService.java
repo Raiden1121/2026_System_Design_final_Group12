@@ -3,9 +3,9 @@ package edu.ncu.systemdesign.product;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.ncu.systemdesign.auth.User;
-import edu.ncu.systemdesign.auth.UserRepository;
-import edu.ncu.systemdesign.carbon.CarbonEstimationScheduler;
+import edu.ncu.systemdesign.auth.Member;
+import edu.ncu.systemdesign.auth.MemberRepository;
+import edu.ncu.systemdesign.carbon.CarbonEstimationService;
 import edu.ncu.systemdesign.common.AppException;
 import edu.ncu.systemdesign.common.UploadStorage;
 import edu.ncu.systemdesign.favorite.FavoriteRepository;
@@ -21,23 +21,26 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 public class ProductService {
-    private final ProductRepository products;
+    private final ItemRepository products;
+    private final ItemImageRepository itemImages;
     private final FavoriteRepository favorites;
     private final TransactionRepository transactions;
-    private final UserRepository users;
+    private final MemberRepository users;
     private final UploadStorage uploads;
     private final ObjectMapper json;
-    private final CarbonEstimationScheduler carbon;
+    private final CarbonEstimationService carbon;
 
-    public ProductService(ProductRepository products, FavoriteRepository favorites,
-            TransactionRepository transactions, UserRepository users, UploadStorage uploads, ObjectMapper json,
-            CarbonEstimationScheduler carbon) {
+    public ProductService(ItemRepository products, ItemImageRepository itemImages, FavoriteRepository favorites,
+            TransactionRepository transactions, MemberRepository users, UploadStorage uploads, ObjectMapper json,
+            CarbonEstimationService carbon) {
         this.products = products;
+        this.itemImages = itemImages;
         this.favorites = favorites;
         this.transactions = transactions;
         this.users = users;
@@ -48,7 +51,7 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public List<ProductDtos.ProductView> list(Integer sellerId, Integer excludeUserId) {
-        List<Product> found = sellerId == null
+        List<Item> found = sellerId == null
                 ? products.findByDeletedFalseAndStatusOrderByReservedAscCreatedAtDesc("active")
                 : products.findBySellerIdAndDeletedFalseAndStatusNotOrderByReservedAscCreatedAtDesc(sellerId, "sold");
         return views(found.stream().filter(product -> excludeUserId == null
@@ -62,7 +65,7 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public ProductDtos.ProductView get(int id) {
-        Product product = activeProduct(id);
+        Item product = activeProduct(id);
         return view(product);
     }
 
@@ -72,30 +75,42 @@ public class ProductService {
         int price = parsePrice(fields.get("price"), true);
         String description = required(fields.get("description"), "請提供商品描述");
         String category = required(fields.get("category"), "請提供商品分類");
+        validatePublishStatus(fields);
         checkImageCount(images.size());
-        User seller = users.findById(sellerId)
+        Member seller = users.findById(sellerId)
                 .orElseThrow(() -> new AppException(HttpStatus.UNAUTHORIZED, "需要登入"));
-        Product product = new Product();
-        product.setSeller(seller);
+        Item product = new Item();
+        product.setStatus("preparing");
+        if (!seller.submitListing(product)) throw new AppException(HttpStatus.BAD_REQUEST, "無法建立商品");
         product.setTitle(title);
         product.setPrice(price);
         product.setDescription(description);
         product.setCategory(category);
-        product.setStatus(valueOr(fields.get("status"), "active"));
         product.setLocation(fields.get("location"));
         product.setCondition(valueOr(fields.get("condition"), "全新"));
         product.setDeliveryMethod(valueOr(fields.get("deliveryMethod"), "面交"));
         product.setNegotiable(Boolean.parseBoolean(fields.get("negotiable")));
-        product.setImages(writeImages(saveImages(images)));
-        Product saved = products.saveAndFlush(product);
-        carbon.scheduleAfterCommit(saved.getId(), title, description, category);
+        List<String> imagePaths = saveImages(images);
+        product.setImages(writeImages(imagePaths));
+        product.replaceImageRecords(imageRecords(imagePaths));
+        List<String> validationErrors = product.validateItemInfo();
+        if (!validationErrors.isEmpty()) {
+            throw new AppException(HttpStatus.BAD_REQUEST, String.join("、", validationErrors));
+        }
+        if (!product.publish()) throw new AppException(HttpStatus.BAD_REQUEST, "商品資料無效，無法上架");
+        Item saved = products.saveAndFlush(product);
+        carbon.triggerEstimation(saved);
         return view(saved);
     }
 
     @Transactional
     public ProductDtos.ProductView update(int sellerId, int id, Map<String, String> fields,
             List<MultipartFile> images) {
-        Product product = ownedProduct(sellerId, id);
+        Item product = ownedProduct(sellerId, id);
+        String previousTitle = product.getTitle();
+        String previousCategory = product.getCategory();
+        String previousDescription = product.getDescription();
+        String previousCondition = product.getCondition();
         List<String> oldImages = readImages(product.getImages());
         List<String> imageOrder = fields.containsKey("imageOrder")
                 ? parseImageList(fields.get("imageOrder"), "圖片順序格式無效") : null;
@@ -109,8 +124,8 @@ public class ProductService {
         if (fields.containsKey("category")) product.setCategory(required(fields.get("category"), "請提供商品分類"));
         if (fields.containsKey("status")) {
             String status = required(fields.get("status"), "商品狀態無效");
-            if (!"sold".equals(status) && transactions.existsByProductIdAndStatusIn(
-                    id, List.of("confirmed", "completed"))) {
+            if (!"active".equals(status)) throw new AppException(HttpStatus.BAD_REQUEST, "只能透過確認購買請求變更商品狀態");
+            if (transactions.existsByProductIdAndStatusIn(id, List.of("confirmed", "completed"))) {
                 throw new AppException(HttpStatus.BAD_REQUEST, "已成交商品不能重新上架");
             }
             product.setStatus(status);
@@ -119,6 +134,12 @@ public class ProductService {
         if (fields.containsKey("condition")) product.setCondition(required(fields.get("condition"), "商品狀況無效"));
         if (fields.containsKey("deliveryMethod")) product.setDeliveryMethod(required(fields.get("deliveryMethod"), "交付方式無效"));
         if (fields.containsKey("negotiable")) product.setNegotiable(Boolean.parseBoolean(fields.get("negotiable")));
+
+        boolean carbonInputsChanged = !Objects.equals(previousTitle, product.getTitle())
+                || !Objects.equals(previousCategory, product.getCategory())
+                || !Objects.equals(previousDescription, product.getDescription())
+                || !Objects.equals(previousCondition, product.getCondition());
+        if (carbonInputsChanged) product.startCarbonEstimation();
 
         List<String> newImages = saveImages(images);
         List<String> finalImages;
@@ -129,20 +150,25 @@ public class ProductService {
             finalImages = new ArrayList<>(retained == null ? oldImages : retained);
             finalImages.addAll(newImages);
         }
+        checkImageCount(finalImages.size());
         product.setImages(writeImages(finalImages));
-        return view(products.saveAndFlush(product));
+        itemImages.shiftDisplayOrdersForReplacement(id);
+        product.replaceImageRecords(imageRecords(finalImages));
+        Item saved = products.saveAndFlush(product);
+        if (carbonInputsChanged) carbon.triggerEstimation(saved);
+        return view(saved);
     }
 
     @Transactional
     public ProductDtos.ProductView toggleReserve(int sellerId, int id) {
-        Product product = ownedProduct(sellerId, id);
+        Item product = ownedProduct(sellerId, id);
         product.setReserved(!product.isReserved());
         return view(products.saveAndFlush(product));
     }
 
     @Transactional
     public ProductDtos.Message delete(int sellerId, int id) {
-        Product product = ownedProduct(sellerId, id);
+        Item product = ownedProduct(sellerId, id);
         product.setDeleted(true);
         products.saveAndFlush(product);
         return new ProductDtos.Message("Product deleted");
@@ -155,13 +181,13 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public ProductDtos.ProductView view(Product product) {
+    public ProductDtos.ProductView view(Item product) {
         return ProductDtos.ProductView.from(product, favorites.countByProductId(product.getId()));
     }
 
-    private List<ProductDtos.ProductView> views(List<Product> found) {
+    private List<ProductDtos.ProductView> views(List<Item> found) {
         if (found.isEmpty()) return List.of();
-        List<Integer> ids = found.stream().map(Product::getId).toList();
+        List<Integer> ids = found.stream().map(Item::getId).toList();
         Map<Integer, Long> counts = favorites.countForProducts(ids).stream()
                 .collect(Collectors.toMap(row -> ((Number) row[0]).intValue(),
                         row -> ((Number) row[1]).longValue()));
@@ -169,15 +195,15 @@ public class ProductService {
                 counts.getOrDefault(product.getId(), 0L))).toList();
     }
 
-    private Product activeProduct(int id) {
-        Product product = products.findById(id)
+    private Item activeProduct(int id) {
+        Item product = products.findById(id)
                 .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "Product not found"));
         if (product.isDeleted()) throw new AppException(HttpStatus.NOT_FOUND, "Product not found");
         return product;
     }
 
-    private Product ownedProduct(int sellerId, int id) {
-        Product product = products.findLockedById(id)
+    private Item ownedProduct(int sellerId, int id) {
+        Item product = products.findLockedById(id)
                 .orElseThrow(() -> new AppException(HttpStatus.NOT_FOUND, "Product not found"));
         if (product.isDeleted()) throw new AppException(HttpStatus.NOT_FOUND, "Product not found");
         if (!product.getSeller().getId().equals(sellerId)) {
@@ -195,6 +221,12 @@ public class ProductService {
         return value == null || value.isBlank() ? fallback : value;
     }
 
+    private static void validatePublishStatus(Map<String, String> fields) {
+        if (fields.containsKey("status") && !"active".equals(fields.get("status"))) {
+            throw new AppException(HttpStatus.BAD_REQUEST, "新商品只能透過發布流程上架");
+        }
+    }
+
     private static int parsePrice(String value, boolean required) {
         if (value == null || value.isBlank()) {
             if (required) throw new AppException(HttpStatus.BAD_REQUEST, "請提供商品價格");
@@ -210,11 +242,12 @@ public class ProductService {
     }
 
     private static void checkImageCount(int count) {
+        if (count < 1) throw new AppException(HttpStatus.BAD_REQUEST, "至少上傳 1 張圖片");
         if (count > 5) throw new AppException(HttpStatus.BAD_REQUEST, "最多上傳 5 張圖片");
     }
 
     private void validateImages(List<String> old, List<String> retained, List<String> order, int newCount) {
-        checkImageCount(newCount);
+        if (newCount > 5) throw new AppException(HttpStatus.BAD_REQUEST, "最多上傳 5 張新圖片");
         if (retained != null && (!old.containsAll(retained) || new HashSet<>(retained).size() != retained.size())) {
             throw new AppException(HttpStatus.BAD_REQUEST, "既有圖片不屬於此商品");
         }
@@ -242,6 +275,17 @@ public class ProductService {
         if (retained != null && usedOld.size() != retained.size()) {
             throw new AppException(HttpStatus.BAD_REQUEST, "圖片順序缺少既有圖片");
         }
+    }
+
+    private List<ItemImage> imageRecords(List<String> paths) {
+        List<ItemImage> records = new ArrayList<>();
+        for (int index = 0; index < paths.size(); index++) {
+            ItemImage record = new ItemImage();
+            record.storeImage(paths.get(index), uploads.mimeTypeForPath(paths.get(index)), index);
+            if (!record.validateImage()) throw new AppException(HttpStatus.BAD_REQUEST, "商品圖片資料無效");
+            records.add(record);
+        }
+        return records;
     }
 
     private List<String> saveImages(List<MultipartFile> images) {

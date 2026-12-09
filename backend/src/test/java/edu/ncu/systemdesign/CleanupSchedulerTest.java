@@ -1,7 +1,7 @@
 package edu.ncu.systemdesign;
 
-import edu.ncu.systemdesign.auth.User;
-import edu.ncu.systemdesign.auth.UserRepository;
+import edu.ncu.systemdesign.auth.Member;
+import edu.ncu.systemdesign.auth.MemberRepository;
 import edu.ncu.systemdesign.chat.Chat;
 import edu.ncu.systemdesign.chat.ChatRepository;
 import edu.ncu.systemdesign.chat.Message;
@@ -10,8 +10,10 @@ import edu.ncu.systemdesign.common.CleanupScheduler;
 import edu.ncu.systemdesign.common.UploadStorage;
 import edu.ncu.systemdesign.notification.Notification;
 import edu.ncu.systemdesign.notification.NotificationRepository;
-import edu.ncu.systemdesign.product.Product;
-import edu.ncu.systemdesign.product.ProductRepository;
+import edu.ncu.systemdesign.product.Item;
+import edu.ncu.systemdesign.product.ItemImage;
+import edu.ncu.systemdesign.product.ItemImageRepository;
+import edu.ncu.systemdesign.product.ItemRepository;
 import edu.ncu.systemdesign.transaction.Transaction;
 import edu.ncu.systemdesign.transaction.TransactionRepository;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
@@ -74,8 +76,9 @@ class CleanupSchedulerTest {
     @Autowired CleanupScheduler scheduler;
     @Autowired JdbcTemplate jdbc;
     @Autowired UploadStorage uploads;
-    @Autowired UserRepository users;
-    @Autowired ProductRepository products;
+    @Autowired MemberRepository users;
+    @Autowired ItemRepository products;
+    @Autowired ItemImageRepository itemImages;
     @Autowired ChatRepository chats;
     @Autowired MessageRepository messages;
     @Autowired NotificationRepository notices;
@@ -83,8 +86,8 @@ class CleanupSchedulerTest {
 
     @Test
     void removesOnlyRowsAndFilesStrictlyOlderThanTheirCutoffs() throws Exception {
-        User seller = user("cleanup-seller");
-        User buyer = user("cleanup-buyer");
+        Member seller = user("cleanup-seller");
+        Member buyer = user("cleanup-buyer");
         Chat chat = new Chat();
         chat.getParticipants().addAll(Set.of(seller, buyer));
         chat = chats.saveAndFlush(chat);
@@ -106,10 +109,10 @@ class CleanupSchedulerTest {
 
         String oldProductPath = file("old-product.png");
         String boundaryProductPath = file("boundary-product.png");
-        Product oldProduct = product(seller, oldProductPath, true);
-        Product boundaryProduct = product(seller, boundaryProductPath, true);
-        Product liveProduct = product(seller, file("live-product.png"), false);
-        Product invalidProduct = product(seller, "/uploads/invalid-product.png", true);
+        Item oldProduct = product(seller, oldProductPath, true);
+        Item boundaryProduct = product(seller, boundaryProductPath, true);
+        Item liveProduct = product(seller, file("live-product.png"), false);
+        Item invalidProduct = product(seller, "/uploads/invalid-product.png", true);
         invalidProduct.setImages("null");
         products.saveAndFlush(invalidProduct);
         Transaction oldCancelled = transaction(oldProduct, buyer, seller, "cancelled");
@@ -136,6 +139,7 @@ class CleanupSchedulerTest {
         assertThat(transactions.existsById(boundaryCancelled.getId())).isTrue();
         assertThat(transactions.existsById(oldConfirmed.getId())).isTrue();
         assertThat(products.findById(oldProduct.getId()).orElseThrow().getImages()).isEqualTo("[]");
+        assertThat(itemImages.findByItem_IdOrderByDisplayOrderAsc(oldProduct.getId())).isEmpty();
         assertThat(products.findById(boundaryProduct.getId()).orElseThrow().getImages())
                 .contains(boundaryProductPath);
         assertThat(products.findById(liveProduct.getId()).orElseThrow().getImages()).contains("live-product.png");
@@ -152,8 +156,8 @@ class CleanupSchedulerTest {
         assertThat(scheduled.zone()).isEqualTo("Asia/Taipei");
     }
 
-    private User user(String name) {
-        User user = new User();
+    private Member user(String name) {
+        Member user = new Member();
         user.setEmail(name + "@example.invalid");
         user.setName(name);
         user.setPassword("unused");
@@ -166,7 +170,7 @@ class CleanupSchedulerTest {
         return "/uploads/" + name;
     }
 
-    private Message message(Chat chat, User sender, String path) {
+    private Message message(Chat chat, Member sender, String path) {
         Message message = new Message();
         message.setChat(chat);
         message.setSender(sender);
@@ -174,7 +178,7 @@ class CleanupSchedulerTest {
         return messages.saveAndFlush(message);
     }
 
-    private Notification notice(User user, boolean read) {
+    private Notification notice(Member user, boolean read) {
         Notification notice = new Notification();
         notice.setUser(user);
         notice.setType("message");
@@ -184,8 +188,8 @@ class CleanupSchedulerTest {
         return notices.saveAndFlush(notice);
     }
 
-    private Product product(User seller, String path, boolean deleted) {
-        Product product = new Product();
+    private Item product(Member seller, String path, boolean deleted) {
+        Item product = new Item();
         product.setSeller(seller);
         product.setTitle("商品");
         product.setPrice(100);
@@ -193,10 +197,13 @@ class CleanupSchedulerTest {
         product.setCategory("書籍");
         product.setImages("[\"" + path + "\"]");
         product.setDeleted(deleted);
+        ItemImage image = new ItemImage();
+        image.storeImage(path, "image/png", 0);
+        product.addImage(image);
         return products.saveAndFlush(product);
     }
 
-    private Transaction transaction(Product product, User buyer, User seller, String status) {
+    private Transaction transaction(Item product, Member buyer, Member seller, String status) {
         Transaction transaction = new Transaction();
         transaction.setProduct(product);
         transaction.setBuyer(buyer);

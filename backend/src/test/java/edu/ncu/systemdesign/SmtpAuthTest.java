@@ -1,6 +1,6 @@
 package edu.ncu.systemdesign;
 
-import edu.ncu.systemdesign.auth.UserRepository;
+import edu.ncu.systemdesign.auth.MemberRepository;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -61,7 +61,7 @@ class SmtpAuthTest {
     }
 
     @Autowired MockMvc mvc;
-    @Autowired UserRepository users;
+    @Autowired MemberRepository users;
 
     @Test
     void registrationAndResetSendLinksThroughConfiguredSmtpServer() throws Exception {

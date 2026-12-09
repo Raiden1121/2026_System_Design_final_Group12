@@ -2,8 +2,8 @@ package edu.ncu.systemdesign;
 
 import com.sun.net.httpserver.HttpServer;
 import jakarta.servlet.http.Cookie;
-import edu.ncu.systemdesign.auth.UserRepository;
-import edu.ncu.systemdesign.auth.User;
+import edu.ncu.systemdesign.auth.MemberRepository;
+import edu.ncu.systemdesign.auth.Member;
 import edu.ncu.systemdesign.common.JwtService;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.junit.jupiter.api.AfterAll;
@@ -96,7 +96,7 @@ class PortalApiTest {
     }
 
     @Autowired MockMvc mvc;
-    @Autowired UserRepository users;
+    @Autowired MemberRepository users;
     @Autowired JwtService jwt;
     @Autowired PasswordEncoder passwords;
 
@@ -186,7 +186,7 @@ class PortalApiTest {
 
     @Test
     void portalIdentityDoesNotTakeOverAConflictingLocalAccount() throws Exception {
-        User existing = new User();
+        Member existing = new Member();
         existing.setEmail("attacker@example.invalid");
         existing.setStudentId("987654321");
         existing.setName("既有帳號");
@@ -208,7 +208,7 @@ class PortalApiTest {
 
     @Test
     void portalVerificationInvalidatesPasswordFromUnverifiedPreRegistration() throws Exception {
-        User existing = new User();
+        Member existing = new Member();
         existing.setEmail("portal@example.invalid");
         existing.setStudentId("987654321");
         existing.setName("預先註冊");
@@ -224,7 +224,7 @@ class PortalApiTest {
                 .andExpect(status().isFound()).andReturn();
         assertThat(callback.getResponse().getHeader("Location"))
                 .startsWith("http://localhost:5173/?token=");
-        User linked = users.findById(existing.getId()).orElseThrow();
+        Member linked = users.findById(existing.getId()).orElseThrow();
         assertThat(linked.isVerified()).isTrue();
         assertThat(passwords.matches("attacker-known-password", linked.getPassword())).isFalse();
         assertThat(users.count()).isEqualTo(1);

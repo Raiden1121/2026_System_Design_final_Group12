@@ -2,7 +2,7 @@ package edu.ncu.systemdesign.notification;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.ncu.systemdesign.auth.User;
+import edu.ncu.systemdesign.auth.Member;
 import edu.ncu.systemdesign.common.AppException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -64,7 +64,7 @@ public class NotificationService {
     }
 
     @Transactional
-    public void create(User recipient, String type, String title, String content, Map<String, ?> data) {
+    public void create(Member recipient, String type, String title, String content, Map<String, ?> data) {
         Notification notice = new Notification();
         notice.setUser(recipient);
         notice.setType(type);

@@ -9,7 +9,7 @@
 - `認證=B` 表示 `Authorization: Bearer <JWT>`；`認證=公開` 不需 token。原 middleware 以 Express `sendStatus` 回應：沒有 token 是 **401 `Unauthorized` 純文字**，無效或過期 token 是 **403 `Forbidden` 純文字**。其餘 controller 錯誤通常為 `{ "message": "..." }`，依下表列出的 400/403/404/500 狀態；不要假設一律有 JSON 本文。
 - `POST/PUT` JSON 使用 `Content-Type: application/json`；上傳欄位使用 `multipart/form-data`，由瀏覽器設定 boundary。ID 為十進位整數路徑或欄位值。成功未特別註明時為 200 JSON；建立通常為 201 JSON。
 - `User`（登入、`me`、更新個資）：`id, name, email, department, avatar, studentId, phone, gender`。`avatar` 通常為 `/uploads/<filename>` 或 `null`。公開用戶資料只有 `id, name, department, avatar` 加上原站固定回傳的 `rating: 4.8, reviewCount: 12`；這兩個固定值不是資料庫統計。
-- `Product`：`id, title, price, description, images, category, status, reserved, deleted, sellerId, location, condition, deliveryMethod, negotiable, carbonSaved, createdAt, updatedAt`。**`images` 是字串化 JSON 陣列**，例如 `"[\"/uploads/a.jpg\"]"`；前端用 `JSON.parse(product.images)`。`seller` 僅在下表註明的查詢附帶。商品列表另有頂層 `favoritesCount`。
+- `Product`：`id, title, price, description, images, category, status, reserved, deleted, sellerId, location, condition, deliveryMethod, negotiable, carbonSaved, createdAt, updatedAt`；Java 另附 `carbonEstimationStatus`。**`images` 是字串化 JSON 陣列**，例如 `"[\"/uploads/a.jpg\"]"`；前端用 `JSON.parse(product.images)`。`seller` 僅在下表註明的查詢附帶。商品列表另有頂層 `favoritesCount`。
 - `Transaction`：`id, productId, buyerId, sellerId, status, createdAt, updatedAt`，部分端點另附 `product`、`buyer`、`seller`、`ratings`。狀態為 `pending`、`confirmed`、`completed`、`cancelled`；確認交易時商品改為 `sold`，雙方評價後才改為 `completed`。
 - `Rating`：`id, transactionId, raterId, ratedUserId, score, comment, createdAt`。`Favorite`：`id, userId, productId, createdAt`。`Report`：`id, userId, productId, reason, createdAt`。
 - `Message`：`id, content, image, productId, senderId, chatId, read, createdAt`；查詢／建立時附 `sender: {id,name,avatar}`，有商品分享時附 `product: {id,title,price,images,status}`（其中 `images` 仍為字串）。
@@ -51,7 +51,7 @@ Task 3 Java 實作已修正原 `reset-password` 未寫入資料庫的問題，�
 
 商品編輯的原 controller 以 `imageOrder` 決定順序，解析失敗才用 `existingImages` 加新圖；即使沒有圖片欄位也會重寫 `images`。原 `SellerPage` 保留按鈕曾以 `PUT` 呼叫，無法更新 `reserved`；Task 4 已改用既有 `PATCH /reserve`。
 
-Task 4 Java 實作會驗證 `imageOrder`、既有圖片歸屬與最多 5 張，拒絕無效順序；商品詳情對軟刪除商品回 404。收藏清單仍回傳已下架商品及 `deleted: true`，供使用者取消收藏；前端不再導向其詳情。`SellerPage` 的保留按鈕已改用 `PATCH /reserve`。上架與編輯時，前端將 HEIC/HEIF 轉為 JPEG 後預覽及上傳。商品、收藏與檢舉資料由 PostgreSQL 保存；八個商品路由不是八筆固定資料。
+Task 4 Java 實作驗證 `imageOrder`、既有圖片歸屬，以及 1–5 張非空且格式有效的圖片；錯誤時不留下商品列或新上傳檔。`products.images` 仍回傳原有 JSON 字串，並與 `item_images` 順序資料在同一交易中同步。建立／編輯 API 只接受 `active` 狀態，禁止直接標成 `sold`；僅賣家確認購買請求會將商品售出。發布成功後，`PostPage` 依建立回應的 ID 開啟新商品詳情。商品詳情對軟刪除商品回 404。收藏清單仍回傳已下架商品及 `deleted: true`，供使用者取消收藏；前端不再導向其詳情。`SellerPage` 的保留按鈕已改用 `PATCH /reserve`。上架與編輯時，前端將 HEIC/HEIF 轉為 JPEG 後預覽及上傳。商品、收藏與檢舉資料由 PostgreSQL 保存；八個商品路由不是八筆固定資料。
 
 ## Chat（6）
 
@@ -104,5 +104,5 @@ Task 6 Java 實作沿用 PostgreSQL 儲存聊天室、訊息與通知。讀取�
 
 - `SystemDesign/frontend/vite.config.js` 預設把既有頁面所用的 `VITE_API_URL` 設成空字串，使 fetch、圖片及 Portal 入口走同源 `/api`、`/uploads`。開發伺服器將 `/api`、`/uploads` 代理到 `VITE_API_PROXY_TARGET`（預設 `http://localhost:8080`）；`frontend/.env.example` 提供設定範本。部署到非同源 API 時可明確設定 `VITE_API_URL`，建置後會固定在 bundle 中。
 - React 使用 `App.jsx` 的頁面狀態導覽，分享連結以 `#product-<id>`、重設密碼以 `#reset-password=<token>`、驗證信以 `#verify-email=<token>` 導向；此 Task 保留其導覽實作。
-- Task 5 Java 端已實作交易、評價、通知路由。賣家確認時以商品資料列鎖避免重複成交，並取消該商品其他待處理請求、通知買家；有成交記錄的商品不可重新上架或再次成交。評價狀態僅開放交易當事人查詢。Task 7 在商品建立提交後背景估算碳減量，從 `backend/data/emission_factors.db` 唯讀查係數，Gemini 單一分類未命中時依原站規則嘗試複合分類並加權。建立回應的 `carbonSaved` 初值為 0；背景成功後商品查詢顯示更新值。未設定金鑰、無匹配或外部估算失敗時保留 0，不影響上架。碳減量統計只計入已有 confirmed/completed 交易的商品，且每商品計一次。
+- Task 5 Java 端已實作交易、評價、通知路由。賣家確認時以商品資料列鎖避免重複成交，並取消該商品其他待處理請求、通知買家；有成交記錄的商品不可重新上架或再次成交。評價狀態僅開放交易當事人查詢。Task 7 於發布提交後背景呼叫 Gemini，要求回傳 JSON 數值 `carbonSaved`（kg）；商品欄位 `carbonEstimationStatus` 使用 `waiting`、`succeeded`、`failed`。建立回應初值為 `waiting` 和 `0`，有效結果會更新數值與狀態；缺少金鑰、服務錯誤或無效結果會標記 `failed`，商品仍維持上架，不重試。估算晚於售出完成時只更新碳欄位，不會覆寫 `sold`。碳減量統計只計入已有 confirmed/completed 交易的商品，且每商品計一次。
 - 上表其餘路由記錄原始 HTTP 行為，**不表示 Java 端全部已完成**。原站商品詳情可查到軟刪商品，聊天訊息列表缺少參與者檢查；後續 Java 實作與測試需按計畫的安全與一致性要求處理，同時核對對外欄位。

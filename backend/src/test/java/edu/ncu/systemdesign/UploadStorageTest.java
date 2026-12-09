@@ -7,8 +7,11 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import javax.imageio.ImageIO;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -19,13 +22,32 @@ class UploadStorageTest {
     @Test
     void storesAnImageUnderANameIndependentOfTheClientPath() throws Exception {
         UploadStorage storage = new UploadStorage(directory.toString());
-        String path = storage.save(new MockMultipartFile("image", "../../private.jpg", "image/jpeg", new byte[] {1, 2, 3}));
-        assertThat(path).startsWith("/uploads/").endsWith(".jpg");
+        byte[] png = tinyPng();
+        String path = storage.save(new MockMultipartFile("image", "../../private.png", "image/png", png));
+        assertThat(path).startsWith("/uploads/").endsWith(".png");
         assertThat(path).doesNotContain("private");
         assertThat(Files.readAllBytes(directory.resolve(path.substring("/uploads/".length()))))
-                .containsExactly(1, 2, 3);
+                .containsExactly(png);
         storage.delete(path);
         assertThat(directory.resolve(path.substring("/uploads/".length()))).doesNotExist();
+    }
+
+    @Test
+    void rejectsBytesThatDoNotMatchTheDeclaredImageFormat() {
+        UploadStorage storage = new UploadStorage(directory.toString());
+        assertThatThrownBy(() -> storage.save(new MockMultipartFile(
+                "image", "fake.png", "image/png", new byte[] {1, 2, 3})))
+                .isInstanceOf(AppException.class)
+                .satisfies(error -> assertThat(((AppException) error).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+    }
+
+    @Test
+    void rejectsAnEmptyImageEvenWhenItsMediaTypeIsSupported() {
+        UploadStorage storage = new UploadStorage(directory.toString());
+        assertThatThrownBy(() -> storage.save(new MockMultipartFile(
+                "image", "empty.png", "image/png", new byte[0])))
+                .isInstanceOf(AppException.class)
+                .satisfies(error -> assertThat(((AppException) error).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
     }
 
     @Test
@@ -46,5 +68,12 @@ class UploadStorageTest {
         assertThatThrownBy(() -> storage.delete("/uploads/.."))
                 .isInstanceOf(AppException.class)
                 .satisfies(error -> assertThat(((AppException) error).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+    }
+
+    private static byte[] tinyPng() throws Exception {
+        BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", output);
+        return output.toByteArray();
     }
 }
